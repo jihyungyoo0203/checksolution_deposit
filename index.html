@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>체크솔루션 입금정산 시스템</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --purple-bg: #f3e8ff;
+    --purple-text: #6b21a8;
+    --pink-bg: #fce7f3;
+    --pink-text: #be185d;
+    --green-bg: #dcfce7;
+    --green-text: #15803d;
+    --gray-bg: #f1f5f9;
+    --gray-text: #475569;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif; }
+  body { background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5; }
+
+  header { background: #1e293b; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+  .logo-area h1 { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .logo-badge { background: var(--primary); font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+  .header-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .month-selector { display: flex; align-items: center; gap: 8px; background: #334155; padding: 5px 12px; border-radius: 8px; }
+  .month-selector label { font-size: 12px; color: #cbd5e1; font-weight: 600; }
+  .month-selector select { background: #0f172a; color: #fff; border: 1px solid #475569; padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .btn { padding: 7px 13px; border-radius: 6px; border: none; font-weight: 600; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: 0.15s; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-success { background: #16a34a; color: #fff; }
+  .btn-success:hover { background: #15803d; }
+  .btn-purple { background: #7e22ce; color: #fff; }
+  .btn-purple:hover { background: #6b21a8; }
+  .btn-amber { background: #d97706; color: #fff; }
+  .btn-amber:hover { background: #b45309; }
+  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: #f1f5f9; }
+  .btn-sm { padding: 4px 9px; font-size: 11.5px; }
+
+  .nav-tabs { background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; gap: 4px; overflow-x: auto; }
+  .tab-btn { padding: 13px 16px; background: none; border: none; border-bottom: 3px solid transparent; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  .container { max-width: 1480px; margin: 0 auto; padding: 18px 24px; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+  .kpi-title { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .kpi-value { font-size: 22px; font-weight: 800; color: var(--text); }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .text-pink { color: var(--pink-text); }
+  .text-purple { color: var(--purple-text); }
+  .text-green { color: var(--green-text); }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .filter-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .filter-group select, .filter-group input { padding: 6px 11px; border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px; background: #fff; }
+  .filter-group input { min-width: 250px; }
+
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700; }
+  .badge-purple { background: var(--purple-bg); color: var(--purple-text); }
+  .badge-pink { background: var(--pink-bg); color: var(--pink-text); }
+  .badge-green { background: var(--green-bg); color: var(--green-text); }
+  .badge-gray { background: var(--gray-bg); color: var(--gray-text); }
+  .badge-type-yang { background: #e0f2fe; color: #0369a1; }
+  .badge-type-new { background: #fef3c7; color: #b45309; }
+
+  .table-wrap { overflow-x: auto; max-height: 620px; border: 1px solid var(--border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px; }
+  th { background: #f1f5f9; color: #334155; font-weight: 700; padding: 9px 11px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; white-space: nowrap; }
+  td { padding: 8px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tr:hover td { background: #f8fafc; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .memo-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 11.5px; }
+
+  .match-layout { display: grid; grid-template-columns: 1fr 1.45fr; gap: 18px; }
+  @media (max-width: 960px) { .match-layout { grid-template-columns: 1fr; } }
+  textarea.paste-box { width: 100%; height: 290px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-family: monospace; font-size: 12px; resize: vertical; background: #f8fafc; }
+  textarea.paste-box:focus { outline: 2px solid var(--primary); background: #fff; }
+
+  .calc-month-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+  }
+  .calc-month-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .calc-month-controls select {
+    padding: 6px 14px;
+    border: 2px solid var(--primary);
+    border-radius: 8px;
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--primary-dark);
+    background: #fff;
+    cursor: pointer;
+  }
+  .calc-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .calc-summary-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .calc-summary-card {
+    transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+  }
+  .calc-summary-card.clickable {
+    cursor: pointer;
+  }
+  .calc-summary-card.clickable:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+  }
+  .calc-summary-card.yang { border-left: 5px solid #0284c7; }
+  .calc-summary-card.yang:hover { border-color: #0284c7; background: #f0f9ff; }
+  .calc-summary-card.new { border-left: 5px solid #d97706; }
+  .calc-summary-card.new:hover { border-color: #d97706; background: #fffbeb; }
+  .calc-summary-card.total { border-left: 5px solid var(--primary); background: #f8fafc; }
+  .calc-row-clickable { cursor: pointer; transition: background 0.12s; }
+  .calc-row-clickable:hover td { background: #eff6ff !important; }
+  .matrix-month-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+  }
+  .modal-wide { width: 880px; max-width: 96vw; }
+  .calc-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+  @media (max-width: 960px) { .calc-grid { grid-template-columns: 1fr; } }
+  .copy-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 13px; font-size: 12.5px; white-space: pre-wrap; margin-top: 8px; line-height: 1.6; }
+
+  .matrix-cell { cursor: pointer; text-align: center; font-weight: 600; font-size: 11.5px; transition: 0.1s; min-width: 78px; }
+  .matrix-cell:hover { outline: 2px solid var(--primary); }
+  .cell-purple { background: var(--purple-bg) !important; color: var(--purple-text); }
+  .cell-pink { background: var(--pink-bg) !important; color: var(--pink-text); }
+  .cell-green { background: var(--green-bg) !important; color: var(--green-text); }
+  .cell-gray { background: var(--gray-bg) !important; color: var(--gray-text); }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: none; align-items: center; justify-content: center; z-index: 200; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: #fff; border-radius: 12px; width: 470px; max-width: 95vw; padding: 22px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15); max-height: 90vh; overflow-y: auto; }
+  .modal h3 { font-size: 15.5px; margin-bottom: 14px; }
+  .form-row { margin-bottom: 11px; }
+  .form-row label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  .form-row select, .form-row input { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  .month-chip-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; max-height: 180px; overflow-y: auto; }
+  .month-chip { display: inline-flex; align-items: center; gap: 5px; background: #fff; border: 1px solid var(--border); padding: 4px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+  .month-chip button { background: none; border: none; color: #ef4444; font-weight: 700; cursor: pointer; font-size: 13px; line-height: 1; }
+  .month-chip button:hover { color: #b91c1c; }
+  .info-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 10px 12px; border-radius: 8px; font-size: 12px; line-height: 1.55; margin-bottom: 12px; }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; background: #0f172a; color: #fff; padding: 11px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2); z-index: 300; display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-area">
+    <h1>체크솔루션 입금정산 시스템 <span class="logo-badge" id="headerRangeBadge">79개 사업장 · 25.11~26.11</span></h1>
+  </div>
+  <div class="header-controls">
+    <div class="month-selector">
+      <label for="billingMonth">기준 청구월</label>
+      <select id="billingMonth"></select>
+    </div>
+    <button class="btn btn-amber" onclick="openAddMonthModal()">📅 청구월 추가/관리</button>
+    <button class="btn btn-success" onclick="exportToExcel()">📥 엑셀 백업 (.xlsx)</button>
+  </div>
+</header>
+
+<nav class="nav-tabs">
+  <button class="tab-btn active" data-tab="dashboard">1. 월별 입금 관리 (대시보드)</button>
+  <button class="tab-btn" data-tab="matcher">2. 통장내역 자동 대조 (복붙 매칭)</button>
+  <button class="tab-btn" data-tab="settlement">3. 체크솔루션 정산·비용지급 계산기</button>
+  <button class="tab-btn" data-tab="matrix" id="matrixTabBtn">4. 연간 전체 매트릭스 (25.11~26.11)</button>
+</nav>
+
+<div class="container">
+  <!-- TAB 1: DASHBOARD -->
+  <div id="tab-dashboard" class="tab-content active">
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div class="filter-group">
+          <select id="filterType">
+            <option value="ALL">구분 전체</option>
+            <option value="양수도">양수도 (정산 90%)</option>
+            <option value="신규">신규 (정산 65%)</option>
+          </select>
+          <select id="filterStatus">
+            <option value="ALL">입금상태 전체</option>
+            <option value="unpaid">분홍색 · 입금필요(미입금)</option>
+            <option value="batch_paid">보라색 · 일괄입금</option>
+            <option value="direct_paid">일자인 · 개별입금</option>
+            <option value="stopped">중단/해지</option>
+            <option value="none">시작전(미대상)</option>
+          </select>
+          <select id="filterAgency">
+            <option value="ALL">영업대리점 전체</option>
+          </select>
+          <input type="text" id="searchInput" placeholder="사업장명, 실입금자 별칭(김진호, 박대근, 김수미 등), 비고 검색...">
+        </div>
+        <div class="filter-group">
+          <button class="btn btn-purple" onclick="batchCompletePurple()">⚡ 체크솔루션 일괄입금 대기 건 일괄 완료 처리</button>
+          <button class="btn btn-outline" onclick="openAddStoreModal()">+ 신규 사업장 추가</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>구분</th>
+              <th>사업장명</th>
+              <th>실입금자 별칭</th>
+              <th>영업대리점</th>
+              <th>입금방식</th>
+              <th>시작월</th>
+              <th class="num">월 청구액(VAT별도)</th>
+              <th class="num">청구액(VAT포함)</th>
+              <th>요율</th>
+              <th>입금상태 / 입금일</th>
+              <th>비고</th>
+              <th>관리</th>
+            </tr>
+          </thead>
+          <tbody id="dashboardTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: BANK PASTE MATCHER -->
+  <div id="tab-matcher" class="tab-content">
+    <div class="match-layout">
+      <div class="card">
+        <h3 style="margin-bottom:8px;">인터넷뱅킹 통장 거래내역 붙여넣기</h3>
+        <p style="font-size:12px; color:var(--muted); margin-bottom:12px;">
+          은행 조회 내역에서 날짜·입금자명·금액이 포함된 행을 드래그해 붙여넣으세요.<br>
+          * <b>김진호(제주골프호텔), 박대근(전주 에이치에비뉴), 김수미(G호텔), 오영지(유어홈스윗홈인전주)</b> 등 별칭 및 VAT 포함/별도 금액을 자동 매핑합니다.
+        </p>
+        <textarea id="bankPasteInput" class="paste-box" placeholder="예시)
+2026.12.25  김진호  1,100,000
+2026.12.26  뮤즈  1,320,000
+2026.12.27  윤설화  1,100,000
+2026.12.28  주식회사위아히어  605,000"></textarea>
+        <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="runBankMatch()">🔍 자동 대조 분석 실행</button>
+          <button class="btn btn-outline" onclick="loadSampleBankText()">미입금 사업장 샘플 넣기</button>
+          <button class="btn btn-outline" onclick="document.getElementById('bankPasteInput').value=''">초기화</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h3>매칭 결과 (<span id="matchSummaryCount">0</span>건)</h3>
+            <p style="font-size:12px; color:var(--muted);">기준 청구월: <strong id="matchTargetMonthLabel"></strong> 미입금 사업장 대상</p>
+          </div>
+          <button class="btn btn-success" onclick="applyAllMatches()">✅ 매칭 건 대시보드 일괄 반영</button>
+        </div>
+        <div class="table-wrap" style="max-height:380px;">
+          <table>
+            <thead>
+              <tr>
+                <th>입금일자</th>
+                <th>통장 입금자</th>
+                <th class="num">입금액</th>
+                <th>매칭 사업장 (별칭)</th>
+                <th>상태</th>
+                <th>적용</th>
+              </tr>
+            </thead>
+            <tbody id="matchResultTbody">
+              <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:32px;">좌측에 통장 내역을 붙여넣고 [자동 대조 분석 실행]을 눌러주세요.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: SETTLEMENT CALCULATOR -->
+  <div id="tab-settlement" class="tab-content">
+    <div class="calc-month-bar">
+      <div>
+        <div style="font-size:15px; font-weight:800; color:#1e3a8a;">📅 정산 기준 청구월 선택</div>
+        <div style="font-size:12px; color:#3b82f6;">청구월을 변경하면 양수도(90%) · 신규(65%) 각각의 총 입금(지급)액이 즉시 산출되며, <b>양수도 / 신규 카드나 명세 행을 누르면 해당 구분 사업장 내역을 바로 수정</b>할 수 있습니다.</div>
+      </div>
+      <div class="calc-month-controls">
+        <button class="btn btn-outline btn-sm" onclick="changeSettlementMonth(-1)" title="이전 청구월">◀ 이전월</button>
+        <select id="settlementMonthSelect"></select>
+        <button class="btn btn-outline btn-sm" onclick="changeSettlementMonth(1)" title="다음 청구월">다음월 ▶</button>
+        <button class="btn btn-amber btn-sm" onclick="openAddMonthModal()">+ 청구월 추가</button>
+      </div>
+    </div>
+
+    <div class="calc-summary-grid" id="settlementSummaryGrid"></div>
+
+    <div class="calc-grid">
+      <div class="card">
+        <h3 style="margin-bottom:12px;">체크솔루션 정산 및 유지보수 비용지급 명세 (<span id="calcMonthLabel"></span>)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>구분</th>
+                <th>대상 건수</th>
+                <th class="num">청구 공급가액</th>
+                <th class="num">정산 기준 공급가</th>
+                <th class="num">VAT (10%)</th>
+                <th class="num">최종 정산합계</th>
+              </tr>
+            </thead>
+            <tbody id="settlementTbody"></tbody>
+          </table>
+        </div>
+        <div style="margin-top:14px; padding:12px; background:#f8fafc; border-radius:8px; font-size:12px; color:#334155; line-height:1.65;">
+          <strong>적용 정산 규칙 안내:</strong><br>
+          • <b>양수도 사업장:</b> 공급가액의 <b>90%</b> 정산 (유어홈스윗홈인전주 70만원 기준 등 엑셀 단가 반영)<br>
+          • <b>신규 사업장:</b> 공급가액의 <b>65%</b> 정산<br>
+          • <b>집계 기준:</b> 해당 청구월 운영 대상 사업장(중단/해지 및 시작 전 사업장 제외) 기준 자동 산출
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h4>📩 체크솔루션 전달용 정산 안내 문구</h4>
+            <button class="btn btn-primary btn-sm" onclick="copyText('noticeCopyBox')">원클릭 복사</button>
+          </div>
+          <div id="noticeCopyBox" class="copy-box"></div>
+        </div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h4>🧾 세금계산서 발행 요청 내역</h4>
+            <button class="btn btn-outline btn-sm" onclick="copyText('taxCopyBox')">원클릭 복사</button>
+          </div>
+          <div id="taxCopyBox" class="copy-box"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: FULL MATRIX -->
+  <div id="tab-matrix" class="tab-content">
+    <div class="card">
+      <div class="toolbar">
+        <div>
+          <h3 id="matrixTitle">전체 기간 입금 매트릭스 (25.11 ~ 26.12)</h3>
+          <p style="font-size:12px; color:var(--muted);">셀을 클릭하면 입금 상태(보라색 일괄입금 / 분홍색 입금필요 / 일자인 개별입금 / 중단)와 금액을 즉시 수정할 수 있습니다.</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <span class="badge badge-purple">보라색: 일괄입금</span>
+          <span class="badge badge-pink">분홍색: 입금필요</span>
+          <span class="badge badge-green">일자인: 개별입금</span>
+          <span class="badge badge-gray">회색: 중단/미대상</span>
+          <button class="btn btn-amber btn-sm" onclick="openAddMonthModal()">📅 청구월 추가/관리</button>
+          <button class="btn btn-outline btn-sm" onclick="resetToDefaultData()">원본 엑셀 데이터 복원</button>
+        </div>
+      </div>
+      <div class="matrix-month-bar">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:12.5px; color:#1e293b;">📅 매트릭스 청구월 관리:</strong>
+          <select id="matrixAddYear" style="padding:4px 8px; border:1px solid var(--border); border-radius:6px; font-size:12px; background:#fff;">
+            <option value="25">2025년 (25)</option>
+            <option value="26">2026년 (26)</option>
+            <option value="27" selected>2027년 (27)</option>
+            <option value="28">2028년 (28)</option>
+          </select>
+          <select id="matrixAddMonth" style="padding:4px 8px; border:1px solid var(--border); border-radius:6px; font-size:12px; background:#fff;">
+            <option value="01" selected>01월</option>
+            <option value="02">02월</option>
+            <option value="03">03월</option>
+            <option value="04">04월</option>
+            <option value="05">05월</option>
+            <option value="06">06월</option>
+            <option value="07">07월</option>
+            <option value="08">08월</option>
+            <option value="09">09월</option>
+            <option value="10">10월</option>
+            <option value="11">11월</option>
+            <option value="12">12월</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="addMonthFromMatrix()">+ 청구월 즉시 추가</button>
+          <button class="btn btn-outline btn-sm" onclick="openAddMonthModal()">월 목록 삭제/관리</button>
+        </div>
+        <div id="matrixQuickMonthChips" style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;"></div>
+      </div>
+      <div class="table-wrap" style="max-height:660px;">
+        <table id="matrixTable">
+          <thead id="matrixThead"></thead>
+          <tbody id="matrixTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT CELL MODAL -->
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <h3 id="modalTitle">입금 내역 수정</h3>
+    <div class="form-row">
+      <label>사업장 정보</label>
+      <div id="modalStoreInfo" style="font-weight:700; font-size:13.5px; padding:4px 0;"></div>
+    </div>
+    <div class="form-row">
+      <label>입금 구분 (셀 색상 기준)</label>
+      <select id="modalStatusType" onchange="toggleDateInput()">
+        <option value="batch_paid">보라색 · 체크솔루션 일괄입금</option>
+        <option value="unpaid">분홍색 · 입금필요 (미입금)</option>
+        <option value="direct_paid">일자인 · 개별입금 (입금일 입력)</option>
+        <option value="stopped">회색 · 중단 / 해지</option>
+        <option value="none">회색 · 시작 전 (미대상)</option>
+      </select>
+    </div>
+    <div class="form-row" id="modalDateRow">
+      <label>입금일자 (예: 2026-12-26)</label>
+      <input type="text" id="modalPayDate" placeholder="예: 2026-12-26">
+    </div>
+    <div class="form-row">
+      <label>해당 월 청구금액 (VAT포함, 원)</label>
+      <input type="number" id="modalAmount" step="10000">
+    </div>
+    <div class="form-row">
+      <label>실입금자 별칭</label>
+      <input type="text" id="modalAliases" placeholder="예: 김진호, 뮤즈">
+    </div>
+    <div class="form-row">
+      <label>비고 / 메모</label>
+      <input type="text" id="modalMemo" placeholder="특이사항 입력">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeEditModal()">취소</button>
+      <button class="btn btn-primary" onclick="saveCellEdit()">저장하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD STORE MODAL -->
+<div class="modal-backdrop" id="addStoreModal">
+  <div class="modal">
+    <h3>신규 사업장 추가</h3>
+    <div class="form-row">
+      <label>구분</label>
+      <select id="newType">
+        <option value="신규">신규 (정산 65%)</option>
+        <option value="양수도">양수도 (정산 90%)</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>사업장명</label>
+      <input type="text" id="newName" placeholder="예: 스테이 서울점">
+    </div>
+    <div class="form-row">
+      <label>실입금자 별칭</label>
+      <input type="text" id="newAliases" placeholder="예: 홍길동">
+    </div>
+    <div class="form-row">
+      <label>영업대리점</label>
+      <input type="text" id="newAgency" value="체크솔루션">
+    </div>
+    <div class="form-row">
+      <label>입금방식</label>
+      <select id="newPayType">
+        <option value="체크솔루션 일괄">체크솔루션 일괄</option>
+        <option value="개별입금">개별입금</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>월 청구 공급가액 (VAT 별도, 원)</label>
+      <input type="number" id="newFee" value="1000000" step="100000">
+    </div>
+    <div class="form-row">
+      <label>청구 시작월</label>
+      <select id="newStartMonth"></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="document.getElementById('addStoreModal').classList.remove('open')">취소</button>
+      <button class="btn btn-primary" onclick="addNewStore()">추가하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD / MANAGE MONTH MODAL -->
+<div class="modal-backdrop" id="addMonthModal">
+  <div class="modal">
+    <h3>📅 청구월 추가 및 관리</h3>
+    <div class="info-banner">
+      새 청구월을 추가하면 전체 사업장의 직전 월 운영 상태를 기준으로 자동 세팅됩니다.<br>
+      • <b>정상 운영 사업장</b> → <span style="color:#be185d; font-weight:700;">입금필요(분홍색)</span> + 기준 청구액 자동 세팅<br>
+      • <b>중단/해지 사업장</b> → <b>중단</b> 상태 그대로 승계<br>
+      • <b>시작월 이전 사업장</b> → <b>시작전</b> 자동 처리 (시작월 도래 시 입금필요 전환)
+    </div>
+
+    <div class="form-row">
+      <label>추가할 연·월 선택 (YY.MM 형식)</label>
+      <div style="display:flex; gap:8px;">
+        <select id="newMonthYear" style="flex:1;">
+          <option value="25">2025년 (25)</option>
+          <option value="26" selected>2026년 (26)</option>
+          <option value="27">2027년 (27)</option>
+          <option value="28">2028년 (28)</option>
+        </select>
+        <select id="newMonthNum" style="flex:1;">
+          <option value="01">01월</option>
+          <option value="02">02월</option>
+          <option value="03">03월</option>
+          <option value="04">04월</option>
+          <option value="05">05월</option>
+          <option value="06">06월</option>
+          <option value="07">07월</option>
+          <option value="08">08월</option>
+          <option value="09">09월</option>
+          <option value="10">10월</option>
+          <option value="11">11월</option>
+          <option value="12" selected>12월</option>
+        </select>
+        <button class="btn btn-primary" onclick="addNewBillingMonth()" style="white-space:nowrap;">+ 월 추가</button>
+      </div>
+    </div>
+
+    <div class="form-row" style="margin-top:14px;">
+      <label>현재 등록된 청구월 목록 (<span id="monthCountLabel"></span>개월)</label>
+      <div class="month-chip-list" id="monthChipList"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="document.getElementById('addMonthModal').classList.remove('open')">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTLEMENT CATEGORY EDIT MODAL -->
+<div class="modal-backdrop" id="settlementCatModal">
+  <div class="modal modal-wide">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; flex-wrap:wrap;">
+      <h3 id="catModalTitle" style="margin:0;">양수도/신규 정산 상세 및 즉시 수정</h3>
+      <button class="btn btn-outline btn-sm" onclick="closeSettlementCatModal()">✕ 닫기</button>
+    </div>
+    <div class="info-banner" id="catModalSummary" style="margin-bottom:12px;"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+      <input type="text" id="catModalSearch" placeholder="사업장명, 별칭 검색..." oninput="renderSettlementCatTable()" style="padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; min-width:220px;">
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button class="btn btn-outline btn-sm" id="catSwitchYangBtn" onclick="openSettlementCategoryModal('양수도')">양수도 (90%) 보기</button>
+        <button class="btn btn-outline btn-sm" id="catSwitchNewBtn" onclick="openSettlementCategoryModal('신규')">신규 (65%) 보기</button>
+      </div>
+    </div>
+    <div class="table-wrap" style="max-height:430px;">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>사업장명</th>
+            <th>구분(요율)</th>
+            <th>입금상태</th>
+            <th class="num">청구액(VAT포함)</th>
+            <th class="num">정산 지급액(VAT포함)</th>
+            <th>비고</th>
+            <th>빠른 저장</th>
+          </tr>
+        </thead>
+        <tbody id="catModalTbody"></tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="closeSettlementCatModal()">완료 및 닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DEFAULT_MONTHS = [
+  "25.11", "25.12", "26.01", "26.02", "26.03", "26.04",
+  "26.05", "26.06", "26.07", "26.08", "26.09", "26.10", "26.11", "26.12"
+];
+
+const INITIAL_SITES = [{"id": "site_3", "cat": "양수도", "no": "11월", "name": "bnb호텔", "alias": "", "startMonth": "25.11", "vatEx": 800000, "vatIn": 880000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 880000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 880000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 880000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 880000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 880000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 880000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 880000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 880000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 880000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 880000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 880000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 880000}, "26.11": {"status": "unpaid", "date": "", "amount": 880000}, "26.12": {"status": "unpaid", "date": "", "amount": 880000}}}, {"id": "site_4", "cat": "양수도", "no": "11월", "name": "뮤즈모텔", "alias": "뮤즈", "startMonth": "25.11", "vatEx": 1200000, "vatIn": 1320000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 1320000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1320000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1320000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1320000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1320000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1320000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1320000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1320000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1320000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1320000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1320000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1320000}, "26.11": {"status": "unpaid", "date": "", "amount": 1320000}, "26.12": {"status": "unpaid", "date": "", "amount": 1320000}}}, {"id": "site_5", "cat": "양수도", "no": "11월", "name": "더호텔(thehotel)", "alias": "더호텔", "startMonth": "25.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_6", "cat": "양수도", "no": "11월", "name": "호텔스테이현", "alias": "윤설화(호텔스테이현)", "startMonth": "25.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "개별입금", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-03", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-01", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-02", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-01", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-08-03", "amount": 1100000}, "26.08": {"status": "direct_paid", "date": "2026-08-31", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_7", "cat": "양수도", "no": "11월", "name": "세종호텔", "alias": "", "startMonth": "25.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "세종호텔 77만원에서 4월부터 100만원으로 변경 입금", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-26", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_8", "cat": "양수도", "no": "11월", "name": "넘버25울산학산점", "alias": "울산 넘버25", "startMonth": "25.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "울산 넘버25", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-23", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_9", "cat": "양수도", "no": "11월", "name": "주식회사 나비스", "alias": "", "startMonth": "25.11", "vatEx": 800000, "vatIn": 880000, "agency": "체크솔루션", "payType": "중단/해지", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 880000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 880000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 880000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 880000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 880000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 880000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 880000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 880000}, "26.07": {"status": "stopped", "date": "", "amount": 880000}, "26.08": {"status": "stopped", "date": "", "amount": 880000}, "26.09": {"status": "stopped", "date": "", "amount": 880000}, "26.10": {"status": "stopped", "date": "", "amount": 880000}, "26.11": {"status": "stopped", "date": "", "amount": 880000}, "26.12": {"status": "stopped", "date": "", "amount": 880000}}}, {"id": "site_10", "cat": "양수도", "no": "11월", "name": "주식회사 트리스톤 개발", "alias": "주식회사 트리스톤 개발(나비스)", "startMonth": "25.11", "vatEx": 800000, "vatIn": 880000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "stopped", "date": "", "amount": 880000}, "25.12": {"status": "stopped", "date": "", "amount": 880000}, "26.01": {"status": "stopped", "date": "", "amount": 880000}, "26.02": {"status": "stopped", "date": "", "amount": 880000}, "26.03": {"status": "stopped", "date": "", "amount": 880000}, "26.04": {"status": "stopped", "date": "", "amount": 880000}, "26.05": {"status": "stopped", "date": "", "amount": 880000}, "26.06": {"status": "stopped", "date": "", "amount": 880000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 880000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 880000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 880000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 880000}, "26.11": {"status": "unpaid", "date": "", "amount": 880000}, "26.12": {"status": "unpaid", "date": "", "amount": 880000}}}, {"id": "site_11", "cat": "양수도", "no": "11월", "name": "비호텔", "alias": "B호텔", "startMonth": "25.11", "vatEx": 800000, "vatIn": 880000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "B호텔", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 880000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 880000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 880000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 880000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 880000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 880000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 880000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 880000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 880000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 880000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 880000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 880000}, "26.11": {"status": "unpaid", "date": "", "amount": 880000}, "26.12": {"status": "unpaid", "date": "", "amount": 880000}}}, {"id": "site_12", "cat": "양수도", "no": "11월", "name": "사하라호텔", "alias": "사하라", "startMonth": "25.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_13", "cat": "양수도", "no": "11월", "name": "더엠호텔", "alias": "M모텔", "startMonth": "25.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "M호텔", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_14", "cat": "양수도", "no": "11월", "name": "씨엘", "alias": "CL호텔", "startMonth": "25.11", "vatEx": 800000, "vatIn": 880000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 880000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 880000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 880000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 880000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 880000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 880000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 880000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 880000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 880000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 880000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 880000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 880000}, "26.11": {"status": "unpaid", "date": "", "amount": 880000}, "26.12": {"status": "unpaid", "date": "", "amount": 880000}}}, {"id": "site_15", "cat": "양수도", "no": "11월", "name": "에메랄드호텔에이스", "alias": "에메랄드", "startMonth": "25.11", "vatEx": 1700000, "vatIn": 1870000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 1870000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1870000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1870000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1870000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1870000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1870000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1870000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1870000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1870000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1870000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1870000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1870000}, "26.11": {"status": "unpaid", "date": "", "amount": 1870000}, "26.12": {"status": "unpaid", "date": "", "amount": 1870000}}}, {"id": "site_16", "cat": "양수도", "no": "11월", "name": "제주골프호텔", "alias": "김진호", "startMonth": "25.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "개별입금", "memo": "김진호로 입금", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-09", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-10", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-10", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-10", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-09", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-11", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-08-10", "amount": 1100000}, "26.08": {"status": "direct_paid", "date": "2026-09-14", "amount": 1100000}, "26.09": {"status": "direct_paid", "date": "2026-10-12", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-11-13", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_17", "cat": "양수도", "no": "11월", "name": "G호텔", "alias": "김수미(호텔지)", "startMonth": "25.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "개별입금", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-05", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-06", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-05", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-05", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-04-06", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-05", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-06", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-08-06", "amount": 1100000}, "26.08": {"status": "direct_paid", "date": "2026-09-07", "amount": 1100000}, "26.09": {"status": "direct_paid", "date": "2026-10-06", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-11-05", "amount": 1100000}, "26.11": {"status": "direct_paid", "date": "2026-12-06", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_18", "cat": "양수도", "no": "11월", "name": "로피하우스", "alias": "", "startMonth": "25.11", "vatEx": 800000, "vatIn": 880000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-25", "amount": 880000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 880000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 880000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 880000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 880000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 880000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 880000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 880000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 880000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 880000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 880000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 880000}, "26.11": {"status": "unpaid", "date": "", "amount": 880000}, "26.12": {"status": "unpaid", "date": "", "amount": 880000}}}, {"id": "site_19", "cat": "양수도", "no": "12월", "name": "함덕제주비치호텔주식회사", "alias": "함덕비치호텔", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_20", "cat": "양수도", "no": "12월", "name": "에이원호텔", "alias": "", "startMonth": "25.12", "vatEx": 1600000, "vatIn": 1760000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1760000}, "25.12": {"status": "direct_paid", "date": "2025-12-25", "amount": 1760000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1760000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1760000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1760000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1760000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1760000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1760000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1760000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1760000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1760000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1760000}, "26.11": {"status": "unpaid", "date": "", "amount": 1760000}, "26.12": {"status": "unpaid", "date": "", "amount": 1760000}}}, {"id": "site_21", "cat": "양수도", "no": "12월", "name": "농업회사법인주식회사덕경제주화순지점", "alias": "주식회사 덕경", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "주식회사 덕경(화순르메인)", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_22", "cat": "양수도", "no": "12월", "name": "선유디엔씨", "alias": "선유디앤씨(협재르매인)", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "선유디앤씨(협재르메인)", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_23", "cat": "양수도", "no": "12월", "name": "오션팔레드", "alias": "", "startMonth": "25.12", "vatEx": 300000, "vatIn": 330000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 330000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 330000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 330000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 330000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 330000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 330000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 330000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 330000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 330000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 330000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 330000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 330000}, "26.11": {"status": "unpaid", "date": "", "amount": 330000}, "26.12": {"status": "unpaid", "date": "", "amount": 330000}}}, {"id": "site_24", "cat": "양수도", "no": "12월", "name": "발리호텔", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_25", "cat": "양수도", "no": "12월", "name": "MJ모텔", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_26", "cat": "양수도", "no": "12월", "name": "호텔페오", "alias": "", "startMonth": "25.12", "vatEx": 1300000, "vatIn": 1430000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1430000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1430000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1430000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1430000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1430000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1430000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1430000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1430000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1430000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1430000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1430000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1430000}, "26.11": {"status": "unpaid", "date": "", "amount": 1430000}, "26.12": {"status": "unpaid", "date": "", "amount": 1430000}}}, {"id": "site_27", "cat": "양수도", "no": "12월", "name": "장유넘버25", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_28", "cat": "양수도", "no": "12월", "name": "주식회사 새날애 고요한호텔지점", "alias": "2026-09-22 차감 2개 중 두번째. 끝", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "개별입금", "memo": "브라운도트 김해워터파크점으로 대체 및 06월부터 지급", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "stopped", "date": "", "amount": 1100000}, "26.01": {"status": "stopped", "date": "", "amount": 1100000}, "26.02": {"status": "stopped", "date": "", "amount": 1100000}, "26.03": {"status": "stopped", "date": "", "amount": 1100000}, "26.04": {"status": "stopped", "date": "", "amount": 1100000}, "26.05": {"status": "stopped", "date": "", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-10", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "direct_paid", "date": "2026-09-22", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-09-22", "amount": 1100000}, "26.11": {"status": "direct_paid", "date": "2026-11-27", "amount": 1100000}, "26.12": {"status": "direct_paid", "date": "2026-11-27", "amount": 1100000}}}, {"id": "site_29", "cat": "양수도", "no": "12월", "name": "더하운드", "alias": "2026/11/13 더하운드호텔-032 [타행대량]", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "개별입금", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-13", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-12", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-13", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-15", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-11", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-13", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-08-13", "amount": 1100000}, "26.08": {"status": "direct_paid", "date": "2026-09-11", "amount": 1100000}, "26.09": {"status": "direct_paid", "date": "2026-10-12", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-11-13", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_30", "cat": "양수도", "no": "12월", "name": "호텔얌울산삼산2호점", "alias": "", "startMonth": "25.12", "vatEx": 1500000, "vatIn": 1650000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1650000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1650000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1650000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1650000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1650000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1650000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1650000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1650000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1650000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1650000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1650000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1650000}, "26.11": {"status": "unpaid", "date": "", "amount": 1650000}, "26.12": {"status": "unpaid", "date": "", "amount": 1650000}}}, {"id": "site_31", "cat": "양수도", "no": "12월", "name": "더테라조", "alias": "2026/11/13 더테라조-032 [타행대량]", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "개별입금", "memo": "11월부터 휴로 사업장대체", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-13", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-16", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-15", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-15", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-11", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-08-13", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-08-13", "amount": 1100000}, "26.08": {"status": "direct_paid", "date": "2026-09-21", "amount": 1100000}, "26.09": {"status": "direct_paid", "date": "2026-10-14", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-11-13", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_32", "cat": "양수도", "no": "12월", "name": "브라운도트거제고현점", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-21", "amount": 1100000}, "26.05": {"status": "unpaid", "date": "", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_33", "cat": "양수도", "no": "12월", "name": "엔호텔", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "호텔 하버에서 엔호텔로 사업장변경", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "batch_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "unpaid", "date": "", "amount": 1100000}, "26.04": {"status": "batch_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_34", "cat": "양수도", "no": "12월", "name": "호텔후암", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "3월부터 200에서 100으로 변경발행/ 2월부터 서비스 운영 중단", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_35", "cat": "양수도", "no": "12월", "name": "스테이서래", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_36", "cat": "양수도", "no": "12월", "name": "우림호텔", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_37", "cat": "양수도", "no": "12월", "name": "헤이데이호텔", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_38", "cat": "양수도", "no": "12월", "name": "리벤델호텔", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_39", "cat": "양수도", "no": "12월", "name": "아테네", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_40", "cat": "양수도", "no": "12월", "name": "유어홈스윗홈인전주", "alias": "오영지", "startMonth": "26.08", "vatEx": 700000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "개별입금", "memo": "77만원으로 입금되다가 7월 29일부터 110만원 입금", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "unpaid", "date": "", "amount": 770000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-07-29", "amount": 1100000}, "26.08": {"status": "direct_paid", "date": "2026-08-28", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "direct_paid", "date": "2026-11-30", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_41", "cat": "양수도", "no": "12월", "name": "스테이션로지충주", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_42", "cat": "양수도", "no": "12월", "name": "호텔넘버25검단신도시점", "alias": "", "startMonth": "25.12", "vatEx": 800000, "vatIn": 880000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "인천넘버25", "history": {"25.11": {"status": "none", "date": "", "amount": 880000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 880000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 880000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 880000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 880000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 880000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 880000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 880000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 880000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 880000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 880000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 880000}, "26.11": {"status": "unpaid", "date": "", "amount": 880000}, "26.12": {"status": "unpaid", "date": "", "amount": 880000}}}, {"id": "site_43", "cat": "양수도", "no": "12월", "name": "란타나", "alias": "", "startMonth": "26.09", "vatEx": 1000000, "vatIn": 1100000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "stopped", "date": "", "amount": 1100000}, "26.12": {"status": "stopped", "date": "", "amount": 1100000}}}, {"id": "site_44", "cat": "양수도", "no": "26.10월", "name": "모텔뷰(26년 10월부터 시작)", "alias": "", "startMonth": "26.10", "vatEx": 1000000, "vatIn": 1100000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "stopped", "date": "", "amount": 1100000}, "26.12": {"status": "stopped", "date": "", "amount": 1100000}}}, {"id": "site_45", "cat": "양수도", "no": "26.10월", "name": "모텔 자바(ZAVA)(26년 10월부터 시작)", "alias": "", "startMonth": "26.10", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "시드니호텔 해지 대체 사이트", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_46", "cat": "양수도", "no": "12월", "name": "시드니호텔", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "중단/해지", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "stopped", "date": "", "amount": 1100000}, "26.08": {"status": "stopped", "date": "", "amount": 1100000}, "26.09": {"status": "stopped", "date": "", "amount": 1100000}, "26.10": {"status": "stopped", "date": "", "amount": 1100000}, "26.11": {"status": "stopped", "date": "", "amount": 1100000}, "26.12": {"status": "stopped", "date": "", "amount": 1100000}}}, {"id": "site_47", "cat": "양수도", "no": "12월", "name": "브라운도트호텔김해워터파크점(26년 5월까지 지급)", "alias": "", "startMonth": "25.12", "vatEx": 909091, "vatIn": 1000000, "agency": "체크솔루션", "payType": "중단/해지", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1000000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1000000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1000000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1000000}, "26.03": {"status": "direct_paid", "date": "2026-04-20", "amount": 1000000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1000000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1000000}, "26.06": {"status": "stopped", "date": "", "amount": 1000000}, "26.07": {"status": "stopped", "date": "", "amount": 1000000}, "26.08": {"status": "stopped", "date": "", "amount": 1000000}, "26.09": {"status": "stopped", "date": "", "amount": 1000000}, "26.10": {"status": "stopped", "date": "", "amount": 1000000}, "26.11": {"status": "stopped", "date": "", "amount": 1000000}, "26.12": {"status": "stopped", "date": "", "amount": 1000000}}}, {"id": "site_49", "cat": "신규", "no": "1", "name": "오아시스스토리-스테이큐", "alias": "", "startMonth": "25.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-09", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2025-12-31", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-01-31", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-16", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-07-21", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.09": {"status": "direct_paid", "date": "2026-09-09", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-10-30", "amount": 1100000}, "26.11": {"status": "direct_paid", "date": "2026-11-24", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_50", "cat": "신규", "no": "2", "name": "전주 에이치에비뉴", "alias": "박대근", "startMonth": "25.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "개별입금", "memo": "박대근으로 입금", "history": {"25.11": {"status": "direct_paid", "date": "2025-12-19", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-08", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-02-10", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-03-06", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-04-01", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-10", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-08-03", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-08-31", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-11-04", "amount": 1100000}, "26.11": {"status": "direct_paid", "date": "2026-12-02", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_51", "cat": "신규", "no": "3", "name": "더 블루 제주", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "unpaid", "date": "", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_52", "cat": "신규", "no": "4", "name": "주식회사 웰스테이", "alias": "", "startMonth": "25.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 1100000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.03": {"status": "unpaid", "date": "", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_53", "cat": "신규", "no": "5", "name": "카라", "alias": "", "startMonth": "25.12", "vatEx": 2000000, "vatIn": 2200000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 2200000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 2200000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 2200000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 2200000}, "26.03": {"status": "unpaid", "date": "", "amount": 2200000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 2200000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 2200000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 2200000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 2200000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 2200000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 2200000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 2200000}, "26.11": {"status": "unpaid", "date": "", "amount": 2200000}, "26.12": {"status": "unpaid", "date": "", "amount": 2200000}}}, {"id": "site_54", "cat": "신규", "no": "6", "name": "동행호텔", "alias": "", "startMonth": "25.12", "vatEx": 500000, "vatIn": 550000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 550000}, "25.12": {"status": "direct_paid", "date": "2026-01-21", "amount": 550000}, "26.01": {"status": "direct_paid", "date": "2026-02-24", "amount": 550000}, "26.02": {"status": "direct_paid", "date": "2026-03-17", "amount": 550000}, "26.03": {"status": "unpaid", "date": "", "amount": 550000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 550000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 550000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 550000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 550000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 550000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 550000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 550000}, "26.11": {"status": "unpaid", "date": "", "amount": 550000}, "26.12": {"status": "unpaid", "date": "", "amount": 550000}}}, {"id": "site_55", "cat": "신규", "no": "7", "name": "오아시스스토리-스테이큐 추가", "alias": "", "startMonth": "26.02", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "direct_paid", "date": "2026-02-13", "amount": 1100000}, "26.03": {"status": "direct_paid", "date": "2026-03-17", "amount": 1100000}, "26.04": {"status": "direct_paid", "date": "2026-03-31", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-05-20", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-06-16", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-07-21", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.09": {"status": "direct_paid", "date": "2026-09-09", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-10-30", "amount": 1100000}, "26.11": {"status": "direct_paid", "date": "2026-11-24", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_56", "cat": "신규", "no": "8", "name": "로맨스호텔", "alias": "", "startMonth": "26.04", "vatEx": 2000000, "vatIn": 2200000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 2200000}, "25.12": {"status": "none", "date": "", "amount": 2200000}, "26.01": {"status": "none", "date": "", "amount": 2200000}, "26.02": {"status": "none", "date": "", "amount": 2200000}, "26.03": {"status": "none", "date": "", "amount": 2200000}, "26.04": {"status": "direct_paid", "date": "2026-05-20", "amount": 2200000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 2200000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 2200000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 2200000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 2200000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 2200000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 2200000}, "26.11": {"status": "unpaid", "date": "", "amount": 2200000}, "26.12": {"status": "unpaid", "date": "", "amount": 2200000}}}, {"id": "site_57", "cat": "신규", "no": "9", "name": "제이알(JR)호텔)", "alias": "", "startMonth": "26.08", "vatEx": 1000000, "vatIn": 1100000, "agency": "유현숙", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "unpaid", "date": "", "amount": 1100000}, "26.09": {"status": "unpaid", "date": "", "amount": 1100000}, "26.10": {"status": "unpaid", "date": "", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_58", "cat": "신규", "no": "10", "name": "광주 월산근린캠핑장", "alias": "월산근린공원야영장", "startMonth": "26.05", "vatEx": 1000000, "vatIn": 1100000, "agency": "씨링크", "payType": "개별입금", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "direct_paid", "date": "2026-07-31", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-31", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-07-31", "amount": 1100000}, "26.08": {"status": "direct_paid", "date": "2026-10-12", "amount": 1100000}, "26.09": {"status": "direct_paid", "date": "2026-10-12", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-10-30", "amount": 1100000}, "26.11": {"status": "direct_paid", "date": "2026-11-26", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_59", "cat": "신규", "no": "11", "name": "위아히어(대전 올리브호텔)", "alias": "", "startMonth": "26.05", "vatEx": 2000000, "vatIn": 2200000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "기존", "history": {"25.11": {"status": "none", "date": "", "amount": 2200000}, "25.12": {"status": "none", "date": "", "amount": 2200000}, "26.01": {"status": "none", "date": "", "amount": 2200000}, "26.02": {"status": "none", "date": "", "amount": 2200000}, "26.03": {"status": "none", "date": "", "amount": 2200000}, "26.04": {"status": "none", "date": "", "amount": 2200000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 2200000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 2200000}, "26.07": {"status": "unpaid", "date": "", "amount": 2200000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 2200000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 2200000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 2200000}, "26.11": {"status": "unpaid", "date": "", "amount": 2200000}, "26.12": {"status": "unpaid", "date": "", "amount": 2200000}}}, {"id": "site_60", "cat": "신규", "no": "12", "name": "위아히어-아산 두바이호텔", "alias": "", "startMonth": "26.05", "vatEx": 2200000, "vatIn": 2420000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "인천넘버25, 8월 9월 40만원분 추가하여 입급 요청", "history": {"25.11": {"status": "none", "date": "", "amount": 2420000}, "25.12": {"status": "none", "date": "", "amount": 2420000}, "26.01": {"status": "none", "date": "", "amount": 2420000}, "26.02": {"status": "none", "date": "", "amount": 2420000}, "26.03": {"status": "none", "date": "", "amount": 2420000}, "26.04": {"status": "none", "date": "", "amount": 2420000}, "26.05": {"status": "direct_paid", "date": "2026-06-19", "amount": 2420000}, "26.06": {"status": "direct_paid", "date": "2026-07-20", "amount": 2420000}, "26.07": {"status": "unpaid", "date": "", "amount": 2200000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 2420000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 2420000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 2420000}, "26.11": {"status": "unpaid", "date": "", "amount": 2420000}, "26.12": {"status": "unpaid", "date": "", "amount": 2420000}}}, {"id": "site_61", "cat": "신규", "no": "13", "name": "주식회사 씨에스컴퍼니(노바호텔)", "alias": "", "startMonth": "26.06", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "unpaid", "date": "", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_62", "cat": "신규", "no": "14", "name": "성심로지스 주식회사 (모먼트호텔)", "alias": "성심로지스", "startMonth": "26.06", "vatEx": 1000000, "vatIn": 1100000, "agency": "유현숙", "payType": "개별입금", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-08-20", "amount": 1100000}, "26.07": {"status": "direct_paid", "date": "2026-08-20", "amount": 1100000}, "26.08": {"status": "direct_paid", "date": "2026-10-26", "amount": 1100000}, "26.09": {"status": "direct_paid", "date": "2026-10-26", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-11-30", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_63", "cat": "신규", "no": "15", "name": "큐패스코리아 주식회사-제주 반포 홈치 풀빌라", "alias": "", "startMonth": "26.06", "vatEx": 1000000, "vatIn": 1100000, "agency": "씨링크", "payType": "개별입금", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "direct_paid", "date": "2026-07-31", "amount": 1100000}, "26.07": {"status": "unpaid", "date": "", "amount": 1100000}, "26.08": {"status": "direct_paid", "date": "2026-09-28", "amount": 1100000}, "26.09": {"status": "unpaid", "date": "", "amount": 1100000}, "26.10": {"status": "unpaid", "date": "", "amount": 330000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_64", "cat": "신규", "no": "16", "name": "충주 호텔 넘버 25", "alias": "", "startMonth": "26.07", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 1100000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 1100000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 1100000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_65", "cat": "신규", "no": "17", "name": "주식회사 트리스톤 개발", "alias": "주식회사 트리스톤 개발(나비스)", "startMonth": "26.07", "vatEx": 700000, "vatIn": 770000, "agency": "-", "payType": "중단/해지", "memo": "청구 중지", "history": {"25.11": {"status": "none", "date": "", "amount": 770000}, "25.12": {"status": "none", "date": "", "amount": 770000}, "26.01": {"status": "none", "date": "", "amount": 770000}, "26.02": {"status": "none", "date": "", "amount": 770000}, "26.03": {"status": "none", "date": "", "amount": 770000}, "26.04": {"status": "none", "date": "", "amount": 770000}, "26.05": {"status": "none", "date": "", "amount": 770000}, "26.06": {"status": "none", "date": "", "amount": 770000}, "26.07": {"status": "batch_paid", "date": "2026-08-28", "amount": 770000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 770000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 770000}, "26.10": {"status": "stopped", "date": "", "amount": 770000}, "26.11": {"status": "stopped", "date": "", "amount": 770000}, "26.12": {"status": "stopped", "date": "", "amount": 770000}}}, {"id": "site_66", "cat": "신규", "no": "18", "name": "유안호텔", "alias": "", "startMonth": "26.07", "vatEx": 1000000, "vatIn": 1100000, "agency": "플렉티", "payType": "중단/해지", "memo": "청구 중지", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "unpaid", "date": "", "amount": 1100000}, "26.08": {"status": "unpaid", "date": "", "amount": 1100000}, "26.09": {"status": "stopped", "date": "", "amount": 1100000}, "26.10": {"status": "stopped", "date": "", "amount": 1100000}, "26.11": {"status": "stopped", "date": "", "amount": 1100000}, "26.12": {"status": "stopped", "date": "", "amount": 1100000}}}, {"id": "site_67", "cat": "신규", "no": "19", "name": "브라운도트호텔", "alias": "", "startMonth": "26.08", "vatEx": 800000, "vatIn": 880000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 880000}, "25.12": {"status": "none", "date": "", "amount": 880000}, "26.01": {"status": "none", "date": "", "amount": 880000}, "26.02": {"status": "none", "date": "", "amount": 880000}, "26.03": {"status": "none", "date": "", "amount": 880000}, "26.04": {"status": "none", "date": "", "amount": 880000}, "26.05": {"status": "none", "date": "", "amount": 880000}, "26.06": {"status": "none", "date": "", "amount": 880000}, "26.07": {"status": "none", "date": "", "amount": 880000}, "26.08": {"status": "batch_paid", "date": "2026-09-22", "amount": 880000}, "26.09": {"status": "batch_paid", "date": "2026-10-23", "amount": 880000}, "26.10": {"status": "batch_paid", "date": "2026-11-26", "amount": 880000}, "26.11": {"status": "unpaid", "date": "", "amount": 880000}, "26.12": {"status": "unpaid", "date": "", "amount": 880000}}}, {"id": "site_68", "cat": "신규", "no": "20", "name": "위아히어 베르겐호텔", "alias": "주식회사위아히어", "startMonth": "26.09", "vatEx": 550000, "vatIn": 605000, "agency": "-", "payType": "개별입금", "memo": "위아히어로부터 33만원 09월 16일 자, 10월 15일 60만5천원", "history": {"25.11": {"status": "none", "date": "", "amount": 605000}, "25.12": {"status": "none", "date": "", "amount": 605000}, "26.01": {"status": "none", "date": "", "amount": 605000}, "26.02": {"status": "none", "date": "", "amount": 605000}, "26.03": {"status": "none", "date": "", "amount": 605000}, "26.04": {"status": "none", "date": "", "amount": 605000}, "26.05": {"status": "none", "date": "", "amount": 605000}, "26.06": {"status": "none", "date": "", "amount": 605000}, "26.07": {"status": "none", "date": "", "amount": 605000}, "26.08": {"status": "direct_paid", "date": "2026-09-16", "amount": 605000}, "26.09": {"status": "direct_paid", "date": "2026-10-16", "amount": 605000}, "26.10": {"status": "direct_paid", "date": "2026-11-16", "amount": 605000}, "26.11": {"status": "unpaid", "date": "", "amount": 605000}, "26.12": {"status": "unpaid", "date": "", "amount": 605000}}}, {"id": "site_69", "cat": "신규", "no": "21", "name": "위아히어 안온호텔", "alias": "주식회사위아히어", "startMonth": "26.08", "vatEx": 300000, "vatIn": 330000, "agency": "-", "payType": "개별입금", "memo": "위아히어로부터 33만원 09월 16일 자, 10월 15일 자로 33만원", "history": {"25.11": {"status": "none", "date": "", "amount": 330000}, "25.12": {"status": "none", "date": "", "amount": 330000}, "26.01": {"status": "none", "date": "", "amount": 330000}, "26.02": {"status": "none", "date": "", "amount": 330000}, "26.03": {"status": "none", "date": "", "amount": 330000}, "26.04": {"status": "none", "date": "", "amount": 330000}, "26.05": {"status": "none", "date": "", "amount": 330000}, "26.06": {"status": "none", "date": "", "amount": 330000}, "26.07": {"status": "none", "date": "", "amount": 330000}, "26.08": {"status": "direct_paid", "date": "2026-09-16", "amount": 330000}, "26.09": {"status": "direct_paid", "date": "2026-10-16", "amount": 330000}, "26.10": {"status": "direct_paid", "date": "2026-11-16", "amount": 330000}, "26.11": {"status": "unpaid", "date": "", "amount": 330000}, "26.12": {"status": "unpaid", "date": "", "amount": 330000}}}, {"id": "site_70", "cat": "신규", "no": "22", "name": "란타나", "alias": "", "startMonth": "26.09", "vatEx": 1000000, "vatIn": 1100000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "stopped", "date": "", "amount": 1100000}, "26.10": {"status": "stopped", "date": "", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_71", "cat": "신규", "no": "23", "name": "모텔뷰(26년 10월부터 시작)", "alias": "", "startMonth": "26.10", "vatEx": 1000000, "vatIn": 1100000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "stopped", "date": "", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_72", "cat": "신규", "no": "24", "name": "주식회사 62컴퍼니", "alias": "주식회사 62컴퍼니", "startMonth": "26.10", "vatEx": 1000000, "vatIn": 1100000, "agency": "유현숙", "payType": "개별입금", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "direct_paid", "date": "2026-11-19", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_73", "cat": "신규", "no": "25", "name": "란타나", "alias": "", "startMonth": "26.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "none", "date": "", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_74", "cat": "신규", "no": "26", "name": "티파니호텔_모텔뷰별관", "alias": "", "startMonth": "26.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "none", "date": "", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_75", "cat": "신규", "no": "27", "name": "에이치와이초이호텔", "alias": "", "startMonth": "26.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "none", "date": "", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_76", "cat": "신규", "no": "28", "name": "링크비호텔", "alias": "B호텔", "startMonth": "26.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "체크솔루션", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "none", "date": "", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_77", "cat": "신규", "no": "29", "name": "주식회사 씨오디_평택 더그레이호텔", "alias": "", "startMonth": "26.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "플렉티", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "none", "date": "", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_78", "cat": "신규", "no": "30", "name": "디자인모텔", "alias": "", "startMonth": "26.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "제이에이치온", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "none", "date": "", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_79", "cat": "신규", "no": "31", "name": "호텔얌 울산삼산점", "alias": "", "startMonth": "26.11", "vatEx": 1000000, "vatIn": 1100000, "agency": "제이에이치온", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "none", "date": "", "amount": 1100000}, "26.11": {"status": "unpaid", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_80", "cat": "신규", "no": "32", "name": "바오밥", "alias": "", "startMonth": "26.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "none", "date": "", "amount": 1100000}, "26.11": {"status": "none", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_81", "cat": "신규", "no": "33", "name": "주식회사 시안_웨이스톤 서우봉 호텔", "alias": "", "startMonth": "26.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "none", "date": "", "amount": 1100000}, "26.11": {"status": "none", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}, {"id": "site_82", "cat": "신규", "no": "34", "name": "소란스테이 동대문 340", "alias": "", "startMonth": "26.12", "vatEx": 1000000, "vatIn": 1100000, "agency": "-", "payType": "체크솔루션 일괄", "memo": "", "history": {"25.11": {"status": "none", "date": "", "amount": 1100000}, "25.12": {"status": "none", "date": "", "amount": 1100000}, "26.01": {"status": "none", "date": "", "amount": 1100000}, "26.02": {"status": "none", "date": "", "amount": 1100000}, "26.03": {"status": "none", "date": "", "amount": 1100000}, "26.04": {"status": "none", "date": "", "amount": 1100000}, "26.05": {"status": "none", "date": "", "amount": 1100000}, "26.06": {"status": "none", "date": "", "amount": 1100000}, "26.07": {"status": "none", "date": "", "amount": 1100000}, "26.08": {"status": "none", "date": "", "amount": 1100000}, "26.09": {"status": "none", "date": "", "amount": 1100000}, "26.10": {"status": "none", "date": "", "amount": 1100000}, "26.11": {"status": "none", "date": "", "amount": 1100000}, "26.12": {"status": "unpaid", "date": "", "amount": 1100000}}}];
+
+const STORAGE_KEY = "checksolution_settlement_v4";
+const MONTHS_STORAGE_KEY = "checksolution_settlement_months_v4";
+
+let months = [...DEFAULT_MONTHS];
+let stores = [];
+let selectedMonth = "26.11";
+let editingContext = null;
+let lastMatchResults = [];
+
+function compareMonth(a, b) {
+  return a.localeCompare(b);
+}
+
+function sortMonths(list) {
+  return [...new Set(list)].sort(compareMonth);
+}
+
+function getNextMonthStr(lastM) {
+  const [yyStr, mmStr] = lastM.split(".");
+  let yy = parseInt(yyStr, 10);
+  let mm = parseInt(mmStr, 10) + 1;
+  if (mm > 12) {
+    mm = 1;
+    yy += 1;
+  }
+  return `${String(yy).padStart(2, "0")}.${String(mm).padStart(2, "0")}`;
+}
+
+function normalizeSites(rawList) {
+  return rawList.map((s, idx) => {
+    const hist = {};
+    const defaultAmt = Number(s.vatIn || Math.round((s.vatEx || 0) * 1.1));
+    months.forEach(m => {
+      if (s.history && s.history[m]) {
+        const h = s.history[m];
+        hist[m] = {
+          status: h.status || "none",
+          date: h.date || "",
+          amount: Number(h.amount || defaultAmt)
+        };
+      } else {
+        hist[m] = buildDefaultRecordForMonth(s, m, hist);
+      }
+    });
+    return {
+      idx: idx + 1,
+      id: s.id || `site_${idx+1}`,
+      cat: s.cat || "양수도",
+      no: s.no || String(idx + 1),
+      name: s.name || "",
+      alias: s.alias || "",
+      startMonth: s.startMonth || "25.11",
+      vatEx: Number(s.vatEx || 0),
+      vatIn: defaultAmt,
+      agency: s.agency || "-",
+      payType: s.payType || "체크솔루션 일괄",
+      memo: s.memo || "",
+      rate: s.cat === "신규" ? 0.65 : 0.90,
+      history: hist
+    };
+  });
+}
+
+function buildDefaultRecordForMonth(site, targetMonth, existingHistory) {
+  const defaultAmt = Number(site.vatIn || Math.round((site.vatEx || 0) * 1.1));
+  const startM = site.startMonth || "25.11";
+  if (compareMonth(targetMonth, startM) < 0) {
+    return { status: "none", date: "", amount: defaultAmt };
+  }
+  const prevMonths = Object.keys(existingHistory || {})
+    .filter(k => compareMonth(k, targetMonth) < 0)
+    .sort(compareMonth);
+  if (prevMonths.length > 0) {
+    const lastRec = existingHistory[prevMonths[prevMonths.length - 1]];
+    if (lastRec && lastRec.status === "stopped") {
+      return { status: "stopped", date: "", amount: lastRec.amount || defaultAmt };
+    }
+    return { status: "unpaid", date: "", amount: (lastRec && lastRec.amount) ? lastRec.amount : defaultAmt };
+  }
+  return { status: "unpaid", date: "", amount: defaultAmt };
+}
+
+function init() {
+  const savedMonths = localStorage.getItem(MONTHS_STORAGE_KEY);
+  if (savedMonths) {
+    try {
+      const parsedM = JSON.parse(savedMonths);
+      if (Array.isArray(parsedM) && parsedM.length > 0) {
+        months = sortMonths(parsedM);
+      }
+    } catch (e) {
+      months = [...DEFAULT_MONTHS];
+    }
+  }
+
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try {
+      stores = normalizeSites(JSON.parse(saved));
+    } catch (e) {
+      stores = normalizeSites(INITIAL_SITES);
+    }
+  } else {
+    stores = normalizeSites(INITIAL_SITES);
+  }
+
+  if (!months.includes(selectedMonth)) {
+    selectedMonth = months[months.length - 1];
+  }
+
+  refreshMonthSelectors();
+
+  document.getElementById("billingMonth").addEventListener("change", (e) => {
+    selectedMonth = e.target.value;
+    renderAll();
+  });
+
+  document.getElementById("settlementMonthSelect").addEventListener("change", (e) => {
+    selectedMonth = e.target.value;
+    renderAll();
+  });
+
+  document.getElementById("filterType").addEventListener("change", renderDashboard);
+  document.getElementById("filterStatus").addEventListener("change", renderDashboard);
+  document.getElementById("filterAgency").addEventListener("change", renderDashboard);
+  document.getElementById("searchInput").addEventListener("input", renderDashboard);
+
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  populateAgencyFilter();
+  renderAll();
+}
+
+function refreshMonthSelectors() {
+  const monthSel = document.getElementById("billingMonth");
+  monthSel.innerHTML = "";
+  months.forEach(m => {
+    const opt = document.createElement("option");
+    opt.value = m;
+    opt.textContent = `${m}월 분`;
+    if (m === selectedMonth) opt.selected = true;
+    monthSel.appendChild(opt);
+  });
+
+  const calcMonthSel = document.getElementById("settlementMonthSelect");
+  if (calcMonthSel) {
+    calcMonthSel.innerHTML = "";
+    months.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m;
+      opt.textContent = `${m}월 분`;
+      if (m === selectedMonth) opt.selected = true;
+      calcMonthSel.appendChild(opt);
+    });
+  }
+
+  const newStartSel = document.getElementById("newStartMonth");
+  if (newStartSel) {
+    newStartSel.innerHTML = "";
+    months.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m;
+      opt.textContent = `${m}월 분`;
+      if (m === selectedMonth) opt.selected = true;
+      newStartSel.appendChild(opt);
+    });
+  }
+
+  const firstM = months[0];
+  const lastM = months[months.length - 1];
+  document.getElementById("headerRangeBadge").textContent = `${stores.length}개 사업장 · ${firstM}~${lastM} (${months.length}개월)`;
+  document.getElementById("matrixTabBtn").textContent = `4. 전체 기간 매트릭스 (${firstM}~${lastM})`;
+  document.getElementById("matrixTitle").textContent = `전체 기간 입금 매트릭스 (${firstM} ~ ${lastM})`;
+}
+
+function changeSettlementMonth(delta) {
+  const idx = months.indexOf(selectedMonth);
+  const nextIdx = idx + delta;
+  if (nextIdx < 0 || nextIdx >= months.length) {
+    showToast(delta < 0 ? `가장 첫 번째 청구월(${months[0]}월)입니다.` : `가장 마지막 청구월(${months[months.length - 1]}월)입니다.`);
+    return;
+  }
+  selectedMonth = months[nextIdx];
+  renderAll();
+}
+
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(stores));
+  localStorage.setItem(MONTHS_STORAGE_KEY, JSON.stringify(months));
+}
+
+function populateAgencyFilter() {
+  const sel = document.getElementById("filterAgency");
+  const prevVal = sel.value;
+  const agencies = [...new Set(stores.map(s => s.agency))];
+  sel.innerHTML = `<option value="ALL">영업대리점 전체</option>`;
+  agencies.forEach(a => {
+    const opt = document.createElement("option");
+    opt.value = a;
+    opt.textContent = a === "-" ? "미지정 (-)" : a;
+    sel.appendChild(opt);
+  });
+  if ([...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
+}
+
+function formatWon(num) {
+  return Math.round(num).toLocaleString("ko-KR") + "원";
+}
+
+function renderAll() {
+  refreshMonthSelectors();
+  renderDashboard();
+  renderSettlement();
+  renderMatrix();
+  document.getElementById("matchTargetMonthLabel").textContent = `${selectedMonth}월 분`;
+  document.getElementById("calcMonthLabel").textContent = `${selectedMonth}월 분`;
+}
+
+function renderDashboard() {
+  const fType = document.getElementById("filterType").value;
+  const fStatus = document.getElementById("filterStatus").value;
+  const fAgency = document.getElementById("filterAgency").value;
+  const q = document.getElementById("searchInput").value.trim().toLowerCase();
+
+  let totalBilled = 0, totalPaid = 0, totalUnpaid = 0;
+  let countActive = 0, countPaid = 0, countUnpaid = 0, countBatch = 0;
+
+  stores.forEach(s => {
+    const rec = s.history[selectedMonth];
+    if (!rec || rec.status === "stopped" || rec.status === "none") return;
+    const amt = rec.amount || s.vatIn;
+    totalBilled += amt;
+    countActive++;
+    if (rec.status === "unpaid") {
+      totalUnpaid += amt;
+      countUnpaid++;
+    } else {
+      totalPaid += amt;
+      countPaid++;
+      if (rec.status === "batch_paid") countBatch++;
+    }
+  });
+
+  const payRate = totalBilled > 0 ? ((totalPaid / totalBilled) * 100).toFixed(1) : "0.0";
+
+  document.getElementById("kpiGrid").innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-title"><span>총 청구액 (${selectedMonth}월 · VAT포함)</span><span>청구대상 ${countActive}개소</span></div>
+      <div class="kpi-value">${formatWon(totalBilled)}</div>
+      <div class="kpi-sub">공급가액 ${formatWon(totalBilled / 1.1)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-title"><span>수납 완료액 (수납률 ${payRate}%)</span><span class="text-green">${countPaid}개소 완료</span></div>
+      <div class="kpi-value text-green">${formatWon(totalPaid)}</div>
+      <div class="kpi-sub">일괄입금 ${countBatch}건 / 개별입금 ${countPaid - countBatch}건</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-title"><span>미입금 잔액 (입금필요)</span><span class="text-pink">${countUnpaid}개소 미납</span></div>
+      <div class="kpi-value text-pink">${formatWon(totalUnpaid)}</div>
+      <div class="kpi-sub">분홍색 셀 기준 확인 필요</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-title"><span>체크솔루션 정산 예정액</span><span class="text-purple">요율 반영</span></div>
+      <div class="kpi-value text-purple">${formatWon(calcSettlementTotal())}</div>
+      <div class="kpi-sub">양수도 90% · 신규 65% (VAT포함)</div>
+    </div>
+  `;
+
+  const filtered = stores.filter(s => {
+    const rec = s.history[selectedMonth] || { status: "none" };
+    if (fType !== "ALL" && s.cat !== fType) return false;
+    if (fStatus !== "ALL" && rec.status !== fStatus) return false;
+    if (fAgency !== "ALL" && s.agency !== fAgency) return false;
+    if (q) {
+      const hay = `${s.name} ${s.alias} ${s.agency} ${s.payType} ${s.memo}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const tbody = document.getElementById("dashboardTbody");
+  tbody.innerHTML = filtered.map(s => {
+    const rec = s.history[selectedMonth] || { status: "none", date: "", amount: s.vatIn };
+    const amt = rec.amount || s.vatIn;
+    const supply = Math.round(amt / 1.1);
+    let badge = "";
+    if (rec.status === "batch_paid") badge = `<span class="badge badge-purple">보라 · 일괄입금 ${rec.date ? '('+rec.date+')' : ''}</span>`;
+    else if (rec.status === "unpaid") badge = `<span class="badge badge-pink">분홍 · 입금필요</span>`;
+    else if (rec.status === "direct_paid") badge = `<span class="badge badge-green">개별입금 (${rec.date || "일자미상"})</span>`;
+    else if (rec.status === "stopped") badge = `<span class="badge badge-gray">중단/해지</span>`;
+    else badge = `<span class="badge badge-gray">시작전 (${s.startMonth}~)</span>`;
+
+    const typeBadge = s.cat === "양수도"
+      ? `<span class="badge badge-type-yang">양수도</span>`
+      : `<span class="badge badge-type-new">신규</span>`;
+
+    return `
+      <tr>
+        <td>${s.idx}</td>
+        <td>${typeBadge}</td>
+        <td><strong>${s.name}</strong></td>
+        <td style="color:#334155;">${s.alias || "-"}</td>
+        <td>${s.agency}</td>
+        <td>${s.payType}</td>
+        <td>${s.startMonth}</td>
+        <td class="num">${formatWon(supply)}</td>
+        <td class="num"><strong>${formatWon(amt)}</strong></td>
+        <td>${Math.round(s.rate * 100)}%</td>
+        <td>${badge}</td>
+        <td class="memo-cell" title="${s.memo}">${s.memo || "-"}</td>
+        <td>
+          <button class="btn btn-outline btn-sm" onclick="openEditModal('${s.id}', '${selectedMonth}')">수정</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function batchCompletePurple() {
+  let changed = 0;
+  const todayStr = new Date().toISOString().slice(0, 10);
+  stores.forEach(s => {
+    const rec = s.history[selectedMonth];
+    if (rec && rec.status === "unpaid" && s.payType === "체크솔루션 일괄") {
+      rec.status = "batch_paid";
+      rec.date = todayStr;
+      changed++;
+    }
+  });
+  saveData();
+  renderAll();
+  showToast(`'체크솔루션 일괄' 미입금 ${changed}건을 보라색(일괄입금)으로 완료 처리했습니다.`);
+}
+
+// MONTH ADD & MANAGE
+function openAddMonthModal() {
+  const nextM = getNextMonthStr(months[months.length - 1]);
+  const [ny, nm] = nextM.split(".");
+  const ySel = document.getElementById("newMonthYear");
+  const mSel = document.getElementById("newMonthNum");
+  if ([...ySel.options].some(o => o.value === ny)) ySel.value = ny;
+  if ([...mSel.options].some(o => o.value === nm)) mSel.value = nm;
+
+  renderMonthChips();
+  document.getElementById("addMonthModal").classList.add("open");
+}
+
+function renderMonthChips() {
+  document.getElementById("monthCountLabel").textContent = months.length;
+  const container = document.getElementById("monthChipList");
+  container.innerHTML = months.map(m => {
+    const isDefault = DEFAULT_MONTHS.includes(m);
+    const delBtn = (!isDefault && months.length > 1)
+      ? `<button title="삭제" onclick="deleteBillingMonth('${m}')">×</button>`
+      : "";
+    return `<span class="month-chip">${m}월${delBtn}</span>`;
+  }).join("");
+}
+
+function addNewBillingMonth() {
+  const yy = document.getElementById("newMonthYear").value;
+  const mm = document.getElementById("newMonthNum").value;
+  const newM = `${yy}.${mm}`;
+
+  if (months.includes(newM)) {
+    showToast(`이미 등록된 청구월(${newM}월)입니다.`);
+    return;
+  }
+
+  months = sortMonths([...months, newM]);
+
+  stores.forEach(s => {
+    if (!s.history[newM]) {
+      s.history[newM] = buildDefaultRecordForMonth(s, newM, s.history);
+    }
+  });
+
+  selectedMonth = newM;
+  saveData();
+  renderAll();
+  renderMonthChips();
+
+  // Suggest next month automatically in dropdown
+  const nextAfter = getNextMonthStr(newM);
+  const [ny, nm] = nextAfter.split(".");
+  const ySel = document.getElementById("newMonthYear");
+  const mSel = document.getElementById("newMonthNum");
+  if ([...ySel.options].some(o => o.value === ny)) ySel.value = ny;
+  if ([...mSel.options].some(o => o.value === nm)) mSel.value = nm;
+
+  showToast(`${newM}월 분이 추가되어 기준 청구월로 전환되었습니다.`);
+}
+
+function deleteBillingMonth(targetM) {
+  if (DEFAULT_MONTHS.includes(targetM)) {
+    showToast("기본 원본 데이터 월(25.11~26.12)은 삭제할 수 없습니다.");
+    return;
+  }
+  if (!confirm(`${targetM}월 분 데이터를 삭제하시겠습니까?`)) return;
+
+  months = months.filter(m => m !== targetM);
+  stores.forEach(s => {
+    delete s.history[targetM];
+  });
+
+  if (selectedMonth === targetM) {
+    selectedMonth = months[months.length - 1];
+  }
+  saveData();
+  renderAll();
+  renderMonthChips();
+  showToast(`${targetM}월 분이 삭제되었습니다.`);
+}
+
+// BANK PASTE MATCHER
+function loadSampleBankText() {
+  const unpaid = stores.filter(s => (s.history[selectedMonth]?.status) === "unpaid").slice(0, 6);
+  if (unpaid.length === 0) {
+    showToast("현재 선택한 월에 미입금 사업장이 없습니다.");
+    return;
+  }
+  const [yy, mm] = selectedMonth.split(".");
+  const lines = unpaid.map((s, idx) => {
+    const depositor = s.alias ? s.alias.split("(")[0].trim() : s.name;
+    const amt = (s.history[selectedMonth]?.amount || s.vatIn).toLocaleString("ko-KR");
+    return `20${yy}.${mm}.${String(22 + idx).padStart(2, '0')}  ${depositor}  ${amt}`;
+  });
+  document.getElementById("bankPasteInput").value = lines.join("\n");
+}
+
+function runBankMatch() {
+  const raw = document.getElementById("bankPasteInput").value.trim();
+  if (!raw) {
+    showToast("붙여넣은 통장 내역이 없습니다.");
+    return;
+  }
+  const lines = raw.split(/\r?\n/).filter(l => l.trim());
+  const unpaidStores = stores.filter(s => (s.history[selectedMonth]?.status) === "unpaid");
+  const [selYY] = selectedMonth.split(".");
+  const defaultYear = `20${selYY}`;
+  lastMatchResults = [];
+
+  lines.forEach(line => {
+    const dateMatch = line.match(/(\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}|\d{1,2}[.\-/]\d{1,2})/);
+    let dateStr = "";
+    if (dateMatch) {
+      const parts = dateMatch[0].split(/[.\-/]/);
+      if (parts.length === 3) dateStr = `${parts[0]}-${parts[1].padStart(2,'0')}-${parts[2].padStart(2,'0')}`;
+      else dateStr = `${defaultYear}-${parts[0].padStart(2,'0')}-${parts[1].padStart(2,'0')}`;
+    }
+
+    const nums = [...line.matchAll(/(\d{1,3}(?:,\d{3})+|\d{5,})/g)].map(m => parseInt(m[0].replace(/,/g, ""), 10));
+    const amount = nums.length > 0 ? Math.max(...nums) : 0;
+
+    let cleanText = line
+      .replace(/(\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}|\d{1,2}[.\-/]\d{1,2})/g, " ")
+      .replace(/(\d{1,3}(?:,\d{3})+|\d{5,})/g, " ")
+      .replace(/[^\w가-힣()]/g, " ")
+      .trim();
+
+    const cleanCompact = cleanText.replace(/\s+/g, "").toLowerCase();
+
+    let matchedStore = null;
+    for (const s of unpaidStores) {
+      const aliasParts = s.alias ? s.alias.split(/[(),]/).map(v => v.trim()).filter(Boolean) : [];
+      const candidates = [s.name, ...aliasParts].filter(c => c.length >= 2);
+      if (candidates.some(c => {
+        const cc = c.replace(/\s+/g, "").toLowerCase();
+        return cleanCompact.includes(cc) || (cleanCompact.length >= 2 && cc.includes(cleanCompact));
+      })) {
+        matchedStore = s;
+        break;
+      }
+    }
+    if (!matchedStore && amount > 0) {
+      matchedStore = unpaidStores.find(s => {
+        const targetAmt = s.history[selectedMonth]?.amount || s.vatIn;
+        return targetAmt === amount || Math.round(targetAmt / 1.1) === amount;
+      }) || null;
+    }
+
+    lastMatchResults.push({
+      dateStr,
+      depositor: cleanText || "(입금자미상)",
+      amount,
+      store: matchedStore,
+      applied: false
+    });
+  });
+
+  renderMatchResults();
+}
+
+function renderMatchResults() {
+  document.getElementById("matchSummaryCount").textContent = lastMatchResults.length;
+  const tbody = document.getElementById("matchResultTbody");
+  tbody.innerHTML = lastMatchResults.map((r, idx) => {
+    const statusHtml = r.store
+      ? `<span class="badge badge-green">매칭성공</span>`
+      : `<span class="badge badge-pink">미매칭</span>`;
+    const storeHtml = r.store
+      ? `<strong>${r.store.name}</strong> <span style="font-size:11px; color:var(--muted);">(${r.store.alias || '별칭없음'})</span>`
+      : `<span style="color:var(--muted);">일치하는 미입금 사업장 없음</span>`;
+    const btnHtml = r.store && !r.applied
+      ? `<button class="btn btn-primary btn-sm" onclick="applySingleMatch(${idx})">반영</button>`
+      : r.applied ? `<span style="color:var(--green-text); font-weight:700;">반영됨</span>` : `-`;
+
+    return `
+      <tr>
+        <td>${r.dateStr || "-"}</td>
+        <td>${r.depositor}</td>
+        <td class="num"><strong>${formatWon(r.amount)}</strong></td>
+        <td>${storeHtml}</td>
+        <td>${statusHtml}</td>
+        <td>${btnHtml}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function applySingleMatch(idx) {
+  const item = lastMatchResults[idx];
+  if (!item || !item.store || item.applied) return;
+  const todayStr = new Date().toISOString().slice(0, 10);
+  item.store.history[selectedMonth] = {
+    status: "direct_paid",
+    date: item.dateStr || todayStr,
+    amount: item.amount || item.store.vatIn
+  };
+  item.applied = true;
+  saveData();
+  renderAll();
+  renderMatchResults();
+  showToast(`${item.store.name} 개별입금 반영 완료`);
+}
+
+function applyAllMatches() {
+  let count = 0;
+  const todayStr = new Date().toISOString().slice(0, 10);
+  lastMatchResults.forEach((item) => {
+    if (item.store && !item.applied) {
+      item.store.history[selectedMonth] = {
+        status: "direct_paid",
+        date: item.dateStr || todayStr,
+        amount: item.amount || item.store.vatIn
+      };
+      item.applied = true;
+      count++;
+    }
+  });
+  saveData();
+  renderAll();
+  renderMatchResults();
+  showToast(`총 ${count}건의 통장 입금 내역을 대시보드에 일괄 반영했습니다.`);
+}
+
+// SETTLEMENT CALCULATOR
+function calcSettlementTotal() {
+  let total = 0;
+  stores.forEach(s => {
+    const rec = s.history[selectedMonth];
+    if (!rec || rec.status === "stopped" || rec.status === "none") return;
+    const amt = rec.amount || s.vatIn;
+    const supply = Math.round(amt / 1.1);
+    total += Math.round(supply * s.rate * 1.1);
+  });
+  return total;
+}
+
+function renderSettlement() {
+  const active = stores.filter(s => {
+    const st = s.history[selectedMonth]?.status;
+    return st && st !== "stopped" && st !== "none";
+  });
+  const yangList = active.filter(s => s.cat === "양수도");
+  const newList = active.filter(s => s.cat === "신규");
+
+  const sumGroup = (list) => {
+    let supply = 0, settledSupply = 0;
+    list.forEach(s => {
+      const amt = s.history[selectedMonth]?.amount || s.vatIn;
+      const sup = Math.round(amt / 1.1);
+      supply += sup;
+      settledSupply += Math.round(sup * s.rate);
+    });
+    const vat = Math.round(settledSupply * 0.1);
+    return { count: list.length, supply, settledSupply, vat, total: settledSupply + vat };
+  };
+
+  const yang = sumGroup(yangList);
+  const nw = sumGroup(newList);
+  const tot = {
+    count: yang.count + nw.count,
+    supply: yang.supply + nw.supply,
+    settledSupply: yang.settledSupply + nw.settledSupply,
+    vat: yang.vat + nw.vat,
+    total: yang.total + nw.total
+  };
+
+  document.getElementById("settlementSummaryGrid").innerHTML = `
+    <div class="calc-summary-card yang clickable" onclick="openSettlementCategoryModal('양수도')" title="클릭하여 양수도 사업장 내역 바로 수정">
+      <div class="kpi-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <span>양수도 사업장 총 입금(지급)액 · 90%</span>
+        <span style="display:flex; gap:5px; align-items:center;">
+          <span class="badge badge-type-yang">${yang.count}개소</span>
+          <button type="button" class="btn btn-primary btn-sm" style="padding:2px 8px; font-size:11px;" onclick="event.stopPropagation(); openSettlementCategoryModal('양수도')">✏️ 바로 수정</button>
+        </span>
+      </div>
+      <div class="kpi-value" style="color:#0369a1;">${formatWon(yang.total)}</div>
+      <div class="kpi-sub">정산 공급가 ${formatWon(yang.settledSupply)} + VAT ${formatWon(yang.vat)} (청구원금 ${formatWon(yang.supply)})</div>
+    </div>
+    <div class="calc-summary-card new clickable" onclick="openSettlementCategoryModal('신규')" title="클릭하여 신규 사업장 내역 바로 수정">
+      <div class="kpi-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <span>신규 사업장 총 입금(지급)액 · 65%</span>
+        <span style="display:flex; gap:5px; align-items:center;">
+          <span class="badge badge-type-new">${nw.count}개소</span>
+          <button type="button" class="btn btn-amber btn-sm" style="padding:2px 8px; font-size:11px;" onclick="event.stopPropagation(); openSettlementCategoryModal('신규')">✏️ 바로 수정</button>
+        </span>
+      </div>
+      <div class="kpi-value" style="color:#b45309;">${formatWon(nw.total)}</div>
+      <div class="kpi-sub">정산 공급가 ${formatWon(nw.settledSupply)} + VAT ${formatWon(nw.vat)} (청구원금 ${formatWon(nw.supply)})</div>
+    </div>
+    <div class="calc-summary-card total">
+      <div class="kpi-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <span>${selectedMonth}월 분 전체 입금(지급) 합계</span>
+        <span class="badge badge-purple">총 ${tot.count}개소</span>
+      </div>
+      <div class="kpi-value" style="color:var(--primary);">${formatWon(tot.total)}</div>
+      <div class="kpi-sub">정산 공급가 ${formatWon(tot.settledSupply)} + VAT ${formatWon(tot.vat)}</div>
+    </div>
+  `;
+
+  document.getElementById("settlementTbody").innerHTML = `
+    <tr class="calc-row-clickable" onclick="openSettlementCategoryModal('양수도')" title="클릭하여 양수도 사업장 내역 바로 수정">
+      <td><span class="badge badge-type-yang">양수도 (90%)</span> <span style="font-size:11px; color:var(--primary); font-weight:700;">[클릭 수정]</span></td>
+      <td>${yang.count}개소</td>
+      <td class="num">${formatWon(yang.supply)}</td>
+      <td class="num">${formatWon(yang.settledSupply)}</td>
+      <td class="num">${formatWon(yang.vat)}</td>
+      <td class="num"><strong>${formatWon(yang.total)}</strong></td>
+    </tr>
+    <tr class="calc-row-clickable" onclick="openSettlementCategoryModal('신규')" title="클릭하여 신규 사업장 내역 바로 수정">
+      <td><span class="badge badge-type-new">신규 (65%)</span> <span style="font-size:11px; color:#b45309; font-weight:700;">[클릭 수정]</span></td>
+      <td>${nw.count}개소</td>
+      <td class="num">${formatWon(nw.supply)}</td>
+      <td class="num">${formatWon(nw.settledSupply)}</td>
+      <td class="num">${formatWon(nw.vat)}</td>
+      <td class="num"><strong>${formatWon(nw.total)}</strong></td>
+    </tr>
+    <tr style="background:#f1f5f9; font-weight:700;">
+      <td>합계</td>
+      <td>${tot.count}개소</td>
+      <td class="num">${formatWon(tot.supply)}</td>
+      <td class="num">${formatWon(tot.settledSupply)}</td>
+      <td class="num">${formatWon(tot.vat)}</td>
+      <td class="num" style="color:var(--primary);">${formatWon(tot.total)}</td>
+    </tr>
+  `;
+
+  const unpaidList = active.filter(s => s.history[selectedMonth]?.status === "unpaid");
+  const unpaidNames = unpaidList.slice(0, 8).map(s => `${s.name}(${formatWon(s.history[selectedMonth]?.amount || s.vatIn)})`);
+
+  document.getElementById("noticeCopyBox").textContent =
+`[나이스인프라 × 체크솔루션 ${selectedMonth}월 분 관제 유지보수 정산 안내]
+
+안녕하세요, 나이스인프라 사업지원팀입니다.
+${selectedMonth}월 분 무인숙박 관제 유지보수 정산 내역을 아래와 같이 공유드립니다.
+
+1. 전체 청구 대상 사업장: 총 ${tot.count}개소 (양수도 ${yang.count}개소 / 신규 ${nw.count}개소)
+2. 정산 합계 금액: ${formatWon(tot.total)} (공급가액 ${formatWon(tot.settledSupply)} / 부가세 ${formatWon(tot.vat)})
+   - 양수도(90%): ${formatWon(yang.total)} (공급가액 ${formatWon(yang.settledSupply)} / VAT ${formatWon(yang.vat)})
+   - 신규(65%): ${formatWon(nw.total)} (공급가액 ${formatWon(nw.settledSupply)} / VAT ${formatWon(nw.vat)})
+3. 미입금 확인 대상 (총 ${unpaidList.length}개소): ${unpaidNames.length > 0 ? unpaidNames.join(", ") + (unpaidList.length > 8 ? ` 외 ${unpaidList.length - 8}개소` : "") : "전 건 수납 완료"}
+
+확인 후 세금계산서 발행 및 정산 진행 부탁드립니다. 감사합니다.`;
+
+  document.getElementById("taxCopyBox").textContent =
+`[세금계산서 발행 요청 내역 - ${selectedMonth}월 분]
+- 품목: 무인숙박 관제 시스템 유지보수 정산 (${selectedMonth}월 분)
+- 공급가액: ${tot.settledSupply.toLocaleString("ko-KR")}원
+- 세액(10%): ${tot.vat.toLocaleString("ko-KR")}원
+- 합계금액: ${tot.total.toLocaleString("ko-KR")}원
+- 비고: 양수도 ${yang.count}개소(90%) 및 신규 ${nw.count}개소(65%) 정산분`;
+}
+
+function copyText(elementId) {
+  const text = document.getElementById(elementId).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    showToast("클립보드에 복사되었습니다.");
+  });
+}
+
+// FULL MATRIX
+function renderMatrix() {
+  const thead = document.getElementById("matrixThead");
+  thead.innerHTML = `
+    <tr>
+      <th style="position:sticky; left:0; z-index:20;">No</th>
+      <th style="position:sticky; left:36px; z-index:20;">구분</th>
+      <th style="position:sticky; left:92px; z-index:20;">사업장명</th>
+      <th>실입금자 별칭</th>
+      <th>대리점</th>
+      <th class="num">기준청구액(VAT포함)</th>
+      ${months.map(m => `<th style="text-align:center;">${m}</th>`).join("")}
+    </tr>
+  `;
+
+  const quickChipsEl = document.getElementById("matrixQuickMonthChips");
+  if (quickChipsEl) {
+    quickChipsEl.innerHTML = months.map(m => {
+      const isDefault = DEFAULT_MONTHS.includes(m);
+      const delBtn = (!isDefault && months.length > 1)
+        ? `<button title="${m}월 삭제" onclick="deleteBillingMonth('${m}')">×</button>`
+        : "";
+      return `<span class="month-chip" style="padding:2px 7px; font-size:11.5px;">${m}${delBtn}</span>`;
+    }).join("");
+  }
+
+  const nextM = getNextMonthStr(months[months.length - 1]);
+  const [ny, nm] = nextM.split(".");
+  const mySel = document.getElementById("matrixAddYear");
+  const mmSel = document.getElementById("matrixAddMonth");
+  if (mySel && [...mySel.options].some(o => o.value === ny)) mySel.value = ny;
+  if (mmSel && [...mmSel.options].some(o => o.value === nm)) mmSel.value = nm;
+
+  const tbody = document.getElementById("matrixTbody");
+  tbody.innerHTML = stores.map(s => {
+    const cells = months.map(m => {
+      const rec = s.history[m] || { status: "none", date: "", amount: s.vatIn };
+      let cls = "cell-gray", label = "-";
+      if (rec.status === "batch_paid") {
+        cls = "cell-purple";
+        label = rec.date ? rec.date.slice(5) : "일괄입금";
+      } else if (rec.status === "unpaid") {
+        cls = "cell-pink";
+        label = "입금필요";
+      } else if (rec.status === "direct_paid") {
+        cls = "cell-green";
+        label = rec.date ? rec.date.slice(5) : "개별입금";
+      } else if (rec.status === "stopped") {
+        cls = "cell-gray";
+        label = "중단";
+      }
+      return `<td class="matrix-cell ${cls}" title="${s.name} (${m}) : ${rec.date || label} / ${formatWon(rec.amount)}" onclick="openEditModal('${s.id}', '${m}')">${label}</td>`;
+    }).join("");
+
+    return `
+      <tr>
+        <td style="position:sticky; left:0; background:#fff; z-index:5;">${s.idx}</td>
+        <td style="position:sticky; left:36px; background:#fff; z-index:5;">${s.cat}</td>
+        <td style="position:sticky; left:92px; background:#fff; z-index:5;"><strong>${s.name}</strong></td>
+        <td style="color:var(--muted);">${s.alias || "-"}</td>
+        <td>${s.agency}</td>
+        <td class="num">${s.vatIn.toLocaleString("ko-KR")}</td>
+        ${cells}
+      </tr>
+    `;
+  }).join("");
+}
+
+function addMonthFromMatrix() {
+  const yy = document.getElementById("matrixAddYear").value;
+  const mm = document.getElementById("matrixAddMonth").value;
+  const newM = `${yy}.${mm}`;
+
+  if (months.includes(newM)) {
+    showToast(`이미 등록된 청구월(${newM}월)입니다.`);
+    return;
+  }
+
+  months = sortMonths([...months, newM]);
+  stores.forEach(s => {
+    if (!s.history[newM]) {
+      s.history[newM] = buildDefaultRecordForMonth(s, newM, s.history);
+    }
+  });
+
+  selectedMonth = newM;
+  saveData();
+  renderAll();
+  showToast(`매트릭스에 ${newM}월 열이 추가되었습니다.`);
+}
+
+let activeSettlementCat = "양수도";
+
+function openSettlementCategoryModal(cat) {
+  activeSettlementCat = cat;
+  document.getElementById("catModalSearch").value = "";
+  renderSettlementCatTable();
+  document.getElementById("settlementCatModal").classList.add("open");
+}
+
+function closeSettlementCatModal() {
+  document.getElementById("settlementCatModal").classList.remove("open");
+}
+
+function renderSettlementCatTable() {
+  const cat = activeSettlementCat;
+  const ratePct = cat === "양수도" ? 90 : 65;
+  const q = (document.getElementById("catModalSearch").value || "").trim().toLowerCase();
+
+  document.getElementById("catModalTitle").textContent = `${selectedMonth}월 분 · [${cat} (${ratePct}%)] 사업장 내역 즉시 수정`;
+  document.getElementById("catSwitchYangBtn").className = cat === "양수도" ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+  document.getElementById("catSwitchNewBtn").className = cat === "신규" ? "btn btn-amber btn-sm" : "btn btn-outline btn-sm";
+
+  const catStores = stores.filter(s => s.cat === cat);
+  let activeCount = 0, totalSettled = 0;
+  catStores.forEach(s => {
+    const rec = s.history[selectedMonth] || { status: "none", amount: s.vatIn };
+    if (rec.status !== "stopped" && rec.status !== "none") {
+      activeCount++;
+      const sup = Math.round((rec.amount || s.vatIn) / 1.1);
+      const sSup = Math.round(sup * s.rate);
+      totalSettled += sSup + Math.round(sSup * 0.1);
+    }
+  });
+
+  document.getElementById("catModalSummary").innerHTML = `
+    현재 <b>${selectedMonth}월 분 ${cat}(${ratePct}%)</b> 운영 대상: <b>${activeCount}개소</b> · 총 입금(지급) 합계: <b style="color:#1d4ed8;">${formatWon(totalSettled)}</b><br>
+    <span style="font-size:11.5px;">* 아래 표에서 <b>구분(양수도↔신규), 입금상태(중단 포함), 청구액(VAT포함), 비고</b>를 변경하면 정산 계산기와 대시보드에 즉시 반영됩니다.</span>
+  `;
+
+  const filtered = catStores.filter(s => {
+    if (!q) return true;
+    return `${s.name} ${s.alias} ${s.memo}`.toLowerCase().includes(q);
+  });
+
+  document.getElementById("catModalTbody").innerHTML = filtered.map(s => {
+    const rec = s.history[selectedMonth] || { status: "none", date: "", amount: s.vatIn };
+    const amt = rec.amount || s.vatIn;
+    const isStoppedOrNone = rec.status === "stopped" || rec.status === "none";
+    const sup = Math.round(amt / 1.1);
+    const sSup = Math.round(sup * s.rate);
+    const settledAmt = isStoppedOrNone ? 0 : (sSup + Math.round(sSup * 0.1));
+
+    return `
+      <tr style="${isStoppedOrNone ? 'opacity:0.6; background:#f8fafc;' : ''}">
+        <td>${s.idx}</td>
+        <td>
+          <strong>${s.name}</strong>
+          ${s.alias ? `<div style="font-size:11px; color:var(--muted);">${s.alias}</div>` : ''}
+        </td>
+        <td>
+          <select onchange="quickUpdateSettlementStore('${s.id}', 'cat', this.value)" style="padding:4px 6px; border:1px solid var(--border); border-radius:5px; font-size:12px;">
+            <option value="양수도" ${s.cat === '양수도' ? 'selected' : ''}>양수도 (90%)</option>
+            <option value="신규" ${s.cat === '신규' ? 'selected' : ''}>신규 (65%)</option>
+          </select>
+        </td>
+        <td>
+          <select onchange="quickUpdateSettlementStore('${s.id}', 'status', this.value)" style="padding:4px 6px; border:1px solid var(--border); border-radius:5px; font-size:12px;">
+            <option value="batch_paid" ${rec.status === 'batch_paid' ? 'selected' : ''}>일괄입금</option>
+            <option value="unpaid" ${rec.status === 'unpaid' ? 'selected' : ''}>입금필요</option>
+            <option value="direct_paid" ${rec.status === 'direct_paid' ? 'selected' : ''}>개별입금</option>
+            <option value="stopped" ${rec.status === 'stopped' ? 'selected' : ''}>중단(정산제외)</option>
+            <option value="none" ${rec.status === 'none' ? 'selected' : ''}>시작전(정산제외)</option>
+          </select>
+        </td>
+        <td class="num">
+          <input type="number" step="10000" value="${amt}" onchange="quickUpdateSettlementStore('${s.id}', 'amount', this.value)" style="width:110px; text-align:right; padding:4px 6px; border:1px solid var(--border); border-radius:5px; font-size:12px;">
+        </td>
+        <td class="num"><strong style="color:${isStoppedOrNone ? '#64748b' : '#0369a1'};">${formatWon(settledAmt)}</strong></td>
+        <td>
+          <input type="text" value="${(s.memo || '').replace(/"/g, '&quot;')}" onchange="quickUpdateSettlementStore('${s.id}', 'memo', this.value)" placeholder="비고" style="width:130px; padding:4px 6px; border:1px solid var(--border); border-radius:5px; font-size:12px;">
+        </td>
+        <td>
+          <button class="btn btn-outline btn-sm" onclick="openEditModal('${s.id}', '${selectedMonth}')">상세</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function quickUpdateSettlementStore(storeId, field, value) {
+  const s = stores.find(item => item.id === storeId);
+  if (!s) return;
+  if (!s.history[selectedMonth]) {
+    s.history[selectedMonth] = { status: "unpaid", date: "", amount: s.vatIn };
+  }
+
+  if (field === "cat") {
+    s.cat = value;
+    s.rate = value === "신규" ? 0.65 : 0.90;
+  } else if (field === "status") {
+    s.history[selectedMonth].status = value;
+    if (value !== "direct_paid" && value !== "batch_paid") {
+      s.history[selectedMonth].date = "";
+    }
+  } else if (field === "amount") {
+    const num = parseInt(value, 10);
+    if (!isNaN(num) && num >= 0) {
+      s.history[selectedMonth].amount = num;
+    }
+  } else if (field === "memo") {
+    s.memo = value.trim();
+  }
+
+  saveData();
+  renderAll();
+  renderSettlementCatTable();
+  showToast(`${s.name} 내역이 정산 계산기에 즉시 반영되었습니다.`);
+}
+
+// MODAL EDIT
+function openEditModal(storeId, month) {
+  const s = stores.find(item => item.id === storeId);
+  if (!s) return;
+  editingContext = { storeId, month };
+  const rec = s.history[month] || { status: "unpaid", date: "", amount: s.vatIn };
+
+  document.getElementById("modalTitle").textContent = `${month}월 분 입금 내역 수정`;
+  document.getElementById("modalStoreInfo").textContent = `[${s.cat}] ${s.name} (${s.payType})`;
+  document.getElementById("modalStatusType").value = rec.status;
+  document.getElementById("modalPayDate").value = rec.date || "";
+  document.getElementById("modalAmount").value = rec.amount || s.vatIn;
+  document.getElementById("modalAliases").value = s.alias || "";
+  document.getElementById("modalMemo").value = s.memo || "";
+  toggleDateInput();
+  document.getElementById("editModal").classList.add("open");
+}
+
+function toggleDateInput() {
+  const st = document.getElementById("modalStatusType").value;
+  document.getElementById("modalDateRow").style.display = (st === "direct_paid" || st === "batch_paid") ? "block" : "none";
+}
+
+function closeEditModal() {
+  document.getElementById("editModal").classList.remove("open");
+  editingContext = null;
+}
+
+function saveCellEdit() {
+  if (!editingContext) return;
+  const s = stores.find(item => item.id === editingContext.storeId);
+  const status = document.getElementById("modalStatusType").value;
+  const date = document.getElementById("modalPayDate").value.trim();
+  const amount = parseInt(document.getElementById("modalAmount").value, 10) || s.vatIn;
+  const aliasStr = document.getElementById("modalAliases").value.trim();
+  const memoStr = document.getElementById("modalMemo").value.trim();
+
+  s.history[editingContext.month] = {
+    status,
+    date: (status === "direct_paid" || status === "batch_paid") ? date : "",
+    amount
+  };
+  s.alias = aliasStr;
+  s.memo = memoStr;
+
+  saveData();
+  closeEditModal();
+  renderAll();
+  if (document.getElementById("settlementCatModal").classList.contains("open")) {
+    renderSettlementCatTable();
+  }
+  showToast(`${s.name} (${editingContext.month}월) 수정 내역이 저장되었습니다.`);
+}
+
+function openAddStoreModal() {
+  refreshMonthSelectors();
+  document.getElementById("addStoreModal").classList.add("open");
+}
+
+function addNewStore() {
+  const cat = document.getElementById("newType").value;
+  const name = document.getElementById("newName").value.trim();
+  const alias = document.getElementById("newAliases").value.trim();
+  const agency = document.getElementById("newAgency").value.trim() || "체크솔루션";
+  const payType = document.getElementById("newPayType").value;
+  const vatEx = parseInt(document.getElementById("newFee").value, 10) || 1000000;
+  const startMonth = document.getElementById("newStartMonth").value || selectedMonth;
+  const vatIn = Math.round(vatEx * 1.1);
+
+  if (!name) {
+    showToast("사업장명을 입력해주세요.");
+    return;
+  }
+
+  const history = {};
+  months.forEach(m => {
+    history[m] = compareMonth(m, startMonth) >= 0
+      ? { status: "unpaid", date: "", amount: vatIn }
+      : { status: "none", date: "", amount: vatIn };
+  });
+
+  stores.push({
+    idx: stores.length + 1,
+    id: `site_new_${Date.now()}`,
+    cat,
+    no: String(stores.length + 1),
+    name,
+    alias,
+    startMonth,
+    vatEx,
+    vatIn,
+    agency,
+    payType,
+    memo: "신규추가",
+    rate: cat === "양수도" ? 0.90 : 0.65,
+    history
+  });
+
+  saveData();
+  populateAgencyFilter();
+  document.getElementById("addStoreModal").classList.remove("open");
+  document.getElementById("newName").value = "";
+  document.getElementById("newAliases").value = "";
+  renderAll();
+  showToast(`'${name}' 사업장이 추가되었습니다.`);
+}
+
+// EXCEL EXPORT
+function exportToExcel() {
+  const rows = stores.map(s => {
+    const row = {
+      "No": s.idx,
+      "구분": s.cat,
+      "사업장명": s.name,
+      "실입금자별칭": s.alias,
+      "영업대리점": s.agency,
+      "입금방식": s.payType,
+      "시작월": s.startMonth,
+      "월청구액(VAT별도)": s.vatEx,
+      "월청구액(VAT포함)": s.vatIn,
+      "정산요율": `${Math.round(s.rate * 100)}%`,
+      "비고": s.memo
+    };
+    months.forEach(m => {
+      const rec = s.history[m] || { status: "none", date: "" };
+      if (rec.status === "batch_paid") row[`${m}월`] = rec.date ? `일괄입금(${rec.date})` : "일괄입금";
+      else if (rec.status === "direct_paid") row[`${m}월`] = rec.date || "개별입금";
+      else if (rec.status === "unpaid") row[`${m}월`] = "입금필요";
+      else if (rec.status === "stopped") row[`${m}월`] = "중단";
+      else row[`${m}월`] = "-";
+    });
+    return row;
+  });
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "체크솔루션_입금정산");
+  XLSX.writeFile(wb, `체크솔루션_입금정산_백업_${selectedMonth}.xlsx`);
+  showToast("엑셀 파일(.xlsx)이 다운로드되었습니다.");
+}
+
+function resetToDefaultData() {
+  if (!confirm("모든 수정 내역과 추가된 청구월을 초기화하고 원본 엑셀(25.11~26.11) 데이터로 복원하시겠습니까?")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(MONTHS_STORAGE_KEY);
+  months = [...DEFAULT_MONTHS];
+  selectedMonth = "26.11";
+  stores = normalizeSites(INITIAL_SITES);
+  saveData();
+  renderAll();
+  showToast("원본 엑셀 데이터로 복원되었습니다.");
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3000);
+}
+
+init();
+</script>
+</body>
+</html>
