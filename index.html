@@ -161,7 +161,7 @@
     padding: 10px 14px;
     margin-bottom: 12px;
   }
-  .modal-wide { width: 880px; max-width: 96vw; }
+
   .calc-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
   @media (max-width: 960px) { .calc-grid { grid-template-columns: 1fr; } }
   .copy-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 13px; font-size: 12.5px; white-space: pre-wrap; margin-top: 8px; line-height: 1.6; }
@@ -176,6 +176,7 @@
   .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: none; align-items: center; justify-content: center; z-index: 200; }
   .modal-backdrop.open { display: flex; }
   .modal { background: #fff; border-radius: 12px; width: 470px; max-width: 95vw; padding: 22px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15); max-height: 90vh; overflow-y: auto; }
+  .modal.modal-wide { width: 1240px; max-width: 96vw; max-height: 92vh; }
   .modal h3 { font-size: 15.5px; margin-bottom: 14px; }
   .form-row { margin-bottom: 11px; }
   .form-row label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
@@ -583,13 +584,13 @@
     </div>
     <div class="info-banner" id="catModalSummary" style="margin-bottom:12px;"></div>
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
-      <input type="text" id="catModalSearch" placeholder="사업장명, 별칭 검색..." oninput="renderSettlementCatTable()" style="padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; min-width:220px;">
+      <input type="text" id="catModalSearch" placeholder="사업장명, 별칭, 비고 검색..." oninput="renderSettlementCatTable()" style="padding:7px 12px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; min-width:280px;">
       <div style="display:flex; gap:6px; align-items:center;">
         <button class="btn btn-outline btn-sm" id="catSwitchYangBtn" onclick="openSettlementCategoryModal('양수도')">양수도 (90%) 보기</button>
         <button class="btn btn-outline btn-sm" id="catSwitchNewBtn" onclick="openSettlementCategoryModal('신규')">신규 (65%) 보기</button>
       </div>
     </div>
-    <div class="table-wrap" style="max-height:430px;">
+    <div class="table-wrap" style="max-height:60vh; overflow-x:auto;">
       <table>
         <thead>
           <tr>
@@ -1487,11 +1488,11 @@ function renderSettlementCatTable() {
           </select>
         </td>
         <td class="num">
-          <input type="number" step="10000" value="${amt}" onchange="quickUpdateSettlementStore('${s.id}', 'amount', this.value)" style="width:110px; text-align:right; padding:4px 6px; border:1px solid var(--border); border-radius:5px; font-size:12px;">
+          <input type="number" step="10000" value="${amt}" onchange="quickUpdateSettlementStore('${s.id}', 'amount', this.value)" style="width:125px; text-align:right; padding:5px 8px; border:1px solid var(--border); border-radius:5px; font-size:12px;">
         </td>
         <td class="num"><strong style="color:${isStoppedOrNone ? '#64748b' : '#0369a1'};">${formatWon(settledAmt)}</strong></td>
         <td>
-          <input type="text" value="${(s.memo || '').replace(/"/g, '&quot;')}" onchange="quickUpdateSettlementStore('${s.id}', 'memo', this.value)" placeholder="비고" style="width:130px; padding:4px 6px; border:1px solid var(--border); border-radius:5px; font-size:12px;">
+          <input type="text" value="${(s.memo || '').replace(/"/g, '&quot;')}" onchange="quickUpdateSettlementStore('${s.id}', 'memo', this.value)" placeholder="비고 입력" style="width:100%; min-width:190px; padding:5px 8px; border:1px solid var(--border); border-radius:5px; font-size:12px;">
         </td>
         <td>
           <button class="btn btn-outline btn-sm" onclick="openEditModal('${s.id}', '${selectedMonth}')">상세</button>
